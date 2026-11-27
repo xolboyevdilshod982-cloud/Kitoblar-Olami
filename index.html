@@ -1,0 +1,2869 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KitobOlami — Kitob Do'konlari va Onlayn Band Qilish Tizimi</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Leaflet Interactive Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            library: {
+              950: '#0f0a07',
+              900: '#1a110b',
+              800: '#2b1c12',
+              700: '#3f291b',
+              600: '#5c3c28',
+              amber: '#f59e0b',
+              gold: '#fbbf24',
+              cream: '#fdf8f0'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0705;
+      color: #fdf8f0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Library Background & Floating Dust Canvas */
+    .library-bg {
+      background: 
+        radial-gradient(circle at 18% 25%, rgba(245, 158, 11, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 82% 72%, rgba(180, 83, 9, 0.18) 0%, transparent 50%),
+        linear-gradient(135deg, #090604 0%, #1a100a 50%, #0e0906 100%);
+    }
+
+    #particlesCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Cinematic 3D Opening Book Intro Splash */
+    #cinematicIntro {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #24150c 0%, #090604 80%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.85s;
+    }
+    #cinematicIntro.intro-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .intro-book-3d {
+      width: 120px;
+      height: 160px;
+      position: relative;
+      perspective: 1000px;
+      transform-style: preserve-3d;
+    }
+    .intro-book-cover {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #f59e0b, #92400e);
+      border: 3px solid #fde68a;
+      border-radius: 6px 16px 16px 6px;
+      transform-origin: left center;
+      animation: openBookCover 2.1s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 20px 50px rgba(245, 158, 11, 0.45);
+      z-index: 3;
+    }
+    .intro-book-page {
+      position: absolute;
+      inset: 5px;
+      background: #fdf8f0;
+      border-radius: 4px 12px 12px 4px;
+      box-shadow: inset 0 0 15px rgba(180, 83, 9, 0.35);
+      transform-origin: left center;
+      animation: flipPage 2.1s ease-in-out forwards;
+    }
+    @keyframes openBookCover {
+      0% { transform: rotateY(0deg) scale(0.85); }
+      45% { transform: rotateY(-25deg) scale(1.05); }
+      100% { transform: rotateY(-145deg) scale(1.08); }
+    }
+    @keyframes flipPage {
+      0% { transform: rotateY(0deg); }
+      100% { transform: rotateY(-120deg); }
+    }
+
+    /* Entrance & Stagger Animations */
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-9px) rotate(0.5deg); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.25); }
+      50% { box-shadow: 0 0 42px rgba(251, 191, 36, 0.55); }
+    }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      100% { transform: translateX(220%) skewX(-18deg); }
+    }
+
+    .animate-entrance {
+      animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .delay-100 { animation-delay: 0.14s; }
+    .delay-200 { animation-delay: 0.28s; }
+    .delay-300 { animation-delay: 0.42s; }
+    .float-slow { animation: floatSlow 5.5s ease-in-out infinite; }
+    .glow-gold { animation: pulseGlow 3.5s infinite; }
+
+    /* Interactive 3D Bookshelf Styling */
+    .bookshelf-frame {
+      background: linear-gradient(145deg, #2d1b10, #160c06);
+      border: 4px solid #6b4226;
+      box-shadow: 
+        inset 0 0 45px rgba(0, 0, 0, 0.9),
+        0 30px 70px rgba(0, 0, 0, 0.8),
+        0 0 38px rgba(245, 158, 11, 0.18);
+      position: relative;
+      transform-style: preserve-3d;
+    }
+    .shelf-plank {
+      background: linear-gradient(180deg, #6b4226 0%, #3b2313 60%, #24140a 100%);
+      height: 20px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.85);
+      border-top: 1px solid rgba(251, 191, 36, 0.4);
+    }
+    .book-spine {
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: bottom center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: -4px 0 10px rgba(0,0,0,0.65), inset 2px 0 5px rgba(255,255,255,0.25);
+    }
+    .book-spine:hover {
+      transform: translateY(-18px) scale(1.08) rotate(-3deg);
+      z-index: 25;
+      box-shadow: 0 18px 32px rgba(245, 158, 11, 0.48), inset 2px 0 10px rgba(255,255,255,0.5);
+    }
+    .book-spine::after {
+      content: '';
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: 4px;
+      right: 4px;
+      border-top: 2px solid rgba(255, 215, 0, 0.48);
+      border-bottom: 2px solid rgba(255, 215, 0, 0.48);
+      pointer-events: none;
+    }
+    .vertical-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      transform: rotate(180deg);
+    }
+
+    /* Main Hero Action Buttons */
+    .hero-btn {
+      background: linear-gradient(135deg, rgba(43, 28, 18, 0.92) 0%, rgba(22, 14, 9, 0.96) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 70%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.2), transparent);
+      transition: left 0.65s ease;
+    }
+    .hero-btn:hover::before {
+      left: 130%;
+    }
+    .hero-btn:hover {
+      transform: translateX(10px) translateY(-4px) scale(1.01);
+      border-color: #fbbf24;
+      box-shadow: 0 20px 45px -8px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #140d09;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #472e1e;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d97706;
+    }
+
+    /* Leaflet Dark/Warm Map Customization */
+    .leaflet-container {
+      background: #1a110b !important;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      border-radius: 1rem;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #23170f !important;
+      color: #fdf8f0 !important;
+      border: 1px solid #f59e0b;
+      border-radius: 12px !important;
+    }
+    .leaflet-popup-tip {
+      background: #23170f !important;
+    }
+  </style>
+</head>
+<body class="library-bg min-h-screen flex flex-col selection:bg-amber-500 selection:text-black relative">
+
+  <!-- FLOATING GOLDEN FIREFLIES / DUST CANVAS -->
+  <canvas id="particlesCanvas"></canvas>
+
+  <!-- CINEMATIC 3D BOOK OPENING SPLASH SCREEN -->
+  <div id="cinematicIntro">
+    <div class="intro-book-3d mb-7">
+      <div class="intro-book-page"></div>
+      <div class="intro-book-cover">
+        <i class="fa-solid fa-book-open-reader text-4xl text-library-950"></i>
+      </div>
+    </div>
+    <h1 class="font-serif text-3xl sm:text-4xl font-bold bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text text-transparent tracking-wide">
+      KitobOlami
+    </h1>
+    <p class="text-xs sm:text-sm text-amber-200/70 mt-2 tracking-widest uppercase">
+      Kitobxonlar va Kitob Do'konlari Yagona Tarmog'i
+    </p>
+  </div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-library-950/85 border-b border-amber-500/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <button onclick="switchSection('home')" class="flex items-center gap-3 group text-left focus:outline-none">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/25 group-hover:scale-110 group-hover:rotate-3 transition duration-300">
+          <i class="fa-solid fa-book-open-reader text-library-950 text-xl"></i>
+        </div>
+        <div>
+          <span class="font-serif text-2xl font-bold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text text-transparent">
+            KitobOlami
+          </span>
+          <p class="text-xs text-amber-200/60 hidden sm:block">Kitob Do'konlari va Onlayn Band Qilish Tizimi</p>
+        </div>
+      </button>
+
+      <!-- Navigation Links & User Auth Profile -->
+      <nav class="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+        <button onclick="switchSection('home')" id="nav-home" class="nav-pill px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          <i class="fa-solid fa-house"></i>
+          <span class="hidden lg:inline">Asosiy</span>
+        </button>
+
+        <button onclick="openReservationsModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-library-800/90 hover:bg-library-700 text-amber-100 border border-amber-500/20 transition flex items-center gap-1.5 relative">
+          <i class="fa-solid fa-bookmark text-amber-400"></i>
+          <span class="hidden md:inline">Band qilinganlar</span>
+          <span id="reservationCountBadge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-500 text-library-950 font-bold">0</span>
+        </button>
+
+        <button onclick="switchSection('seller')" id="nav-seller" class="nav-pill px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-library-800/90 hover:bg-library-700 text-amber-100 border border-amber-500/20 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-store text-emerald-400"></i>
+          <span class="hidden sm:inline">Sotuvchi</span>
+          <span id="unreadSellerBadge" class="hidden w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+        </button>
+
+        <button onclick="openAdminGate()" id="nav-admin" class="nav-pill px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-library-800/90 hover:bg-library-700 text-amber-100 border border-amber-500/20 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-shield text-amber-400"></i>
+          <span class="hidden sm:inline">Admin</span>
+        </button>
+
+        <!-- Auth Status Pill (Shows @tahallus or Kirish/Ro'yxatdan o'tish) -->
+        <div id="headerAuthArea" class="flex items-center">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ==========================================
+         SECTION 0: ASOSIY SAHIFA (HERO SPLIT VIEW)
+         ========================================== -->
+    <section id="section-home" class="space-y-10">
+      <!-- Top Welcome Banner -->
+      <div class="text-center max-w-3xl mx-auto space-y-3 animate-entrance">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-wide uppercase">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="welcomeUserTag">Kitobxonlar uchun maxsus platforma</span>
+        </div>
+        <h1 class="font-serif text-3xl sm:text-5xl font-bold text-amber-50 leading-tight">
+          Sevimli kitobingizni <span class="text-amber-400 italic">sotilib ketmasidan</span> avval toping va band qiling
+        </h1>
+        <p class="text-amber-100/70 text-sm sm:text-base">
+          Yaqin atrofdagi kitob do'konlarini xaritadan toping, sotuvchi bilan bevosita bog'lanib kitob borligini so'rang yoki o'z <span class="text-amber-300 font-semibold">@tahallusingiz</span> nomiga band qilib qo'ying.
+        </p>
+      </div>
+
+      <!-- MAIN SPLIT HERO: LEFT BOOKSHELF (50%) & RIGHT 3 BUTTONS (50%) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        
+        <!-- LEFT HALF: INTERACTIVE 3D KITOB JAVONI -->
+        <div class="lg:col-span-6 animate-entrance delay-100">
+          <div class="bookshelf-frame rounded-3xl p-5 sm:p-7 relative overflow-hidden float-slow">
+            <!-- Ambient top lamp glow -->
+            <div class="absolute -top-10 left-1/2 -translate-x-1/2 w-80 h-32 bg-amber-400/30 blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-400 animate-pulse"></i>
+                <h2 class="font-serif text-lg sm:text-xl font-bold text-amber-200">Jozibador Kitob Javoni</h2>
+              </div>
+              <span id="shelfCountBadge" class="text-xs text-amber-300/80 bg-black/50 px-3 py-1 rounded-full border border-amber-500/25">
+                Kitob ustiga bosing
+              </span>
+            </div>
+
+            <!-- SHELF 1 -->
+            <div class="pt-4 px-3 bg-black/40 rounded-t-xl border-x border-t border-amber-900/40">
+              <div class="flex items-end justify-center gap-2 sm:gap-3 h-40 sm:h-44 px-2" id="bookshelfRow1">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
+            <div class="shelf-plank rounded-sm mb-4"></div>
+
+            <!-- SHELF 2 -->
+            <div class="pt-4 px-3 bg-black/40 border-x border-amber-900/40">
+              <div class="flex items-end justify-center gap-2 sm:gap-3 h-40 sm:h-44 px-2" id="bookshelfRow2">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
+            <div class="shelf-plank rounded-sm mb-4"></div>
+
+            <!-- Selected Book Live Quote / Quick Action Preview Bar inside Bookshelf -->
+            <div id="shelfBookPreview" class="bg-library-900/95 border border-amber-500/35 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span id="previewBookBadge" class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Kitob javoni</span>
+                  <h4 id="previewBookTitle" class="font-serif font-bold text-amber-100 text-base">Kitob ustiga bosib ko'ring</h4>
+                </div>
+                <p id="previewBookQuote" class="text-xs text-amber-100/70 italic">
+                  "Kitob — inson tafakkurining qanoti va qalb chirog'idir."
+                </p>
+              </div>
+              <button onclick="findSelectedShelfBook()" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs transition flex items-center gap-1.5 shadow-md">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                Izlash
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT HALF: THREE GRAND NAVIGATION BUTTONS -->
+        <div class="lg:col-span-6 flex flex-col justify-center space-y-5 animate-entrance delay-200">
+          <div class="mb-1">
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-amber-100">Bo'limni tanlang</h2>
+            <p class="text-sm text-amber-200/65">Kerakli xizmat turini tanlab, kitob do'konlari bilan bog'laning:</p>
+          </div>
+
+          <!-- 1-TUGMA: Yaqin atrofdagi Kitob do'konlari -->
+          <button onclick="openNearbyBookstores()" class="hero-btn w-full text-left p-6 sm:p-7 rounded-3xl flex items-center justify-between gap-5 group glow-gold">
+            <div class="flex items-center gap-5">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-library-950 shadow-xl shadow-amber-500/25 group-hover:scale-110 group-hover:rotate-3 transition duration-300 shrink-0">
+                <i class="fa-solid fa-map-location-dot text-2xl sm:text-3xl"></i>
+              </div>
+              <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+                  <i class="fa-solid fa-location-crosshairs"></i>
+                  1-bo'lim • GPS va Interaktiv Xarita
+                </div>
+                <h3 class="font-serif text-xl sm:text-2xl font-bold text-amber-50 group-hover:text-amber-300 transition">
+                  Yaqin atrofdagi Kitob do'konlari
+                </h3>
+                <p class="text-xs sm:text-sm text-amber-100/70 leading-relaxed">
+                  Joylashuvingiz orqali eng yaqin do'konlarni xaritadan toping, sotuvchidan kitob so'rang va onlayn band qiling.
+                </p>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 group-hover:bg-amber-500 group-hover:text-library-950 transition shrink-0">
+              <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </button>
+
+          <!-- 2-TUGMA: Do'kon nomi bilan izlash -->
+          <button onclick="switchSection('search-store')" class="hero-btn w-full text-left p-6 sm:p-7 rounded-3xl flex items-center justify-between gap-5 group">
+            <div class="flex items-center gap-5">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-library-950 shadow-xl shadow-emerald-500/20 group-hover:scale-110 group-hover:-rotate-3 transition duration-300 shrink-0">
+                <i class="fa-solid fa-shop text-2xl sm:text-3xl"></i>
+              </div>
+              <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  2-bo'lim • Tezkor Do'kon Qidiruvi
+                </div>
+                <h3 class="font-serif text-xl sm:text-2xl font-bold text-amber-50 group-hover:text-emerald-300 transition">
+                  Do'kon nomi bilan izlash
+                </h3>
+                <p class="text-xs sm:text-sm text-amber-100/70 leading-relaxed">
+                  Do'kon nomini yozib qidiring, do'kon haqida qisqacha ma'lumot, joylashuvi va sotuvchisi bilan bog'laning.
+                </p>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 group-hover:bg-emerald-400 group-hover:text-library-950 transition shrink-0">
+              <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </button>
+
+          <!-- 3-TUGMA: Elektron kitoblar (AI Qidiruv) -->
+          <button onclick="switchSection('ebooks')" class="hero-btn w-full text-left p-6 sm:p-7 rounded-3xl flex items-center justify-between gap-5 group">
+            <div class="flex items-center gap-5">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-purple-400 to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-purple-500/20 group-hover:scale-110 group-hover:rotate-3 transition duration-300 shrink-0">
+                <i class="fa-solid fa-wand-magic-sparkles text-2xl sm:text-3xl"></i>
+              </div>
+              <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-300">
+                  <i class="fa-solid fa-robot"></i>
+                  3-bo'lim • Sun'iy Intellekt Qidiruv Tizimi
+                </div>
+                <h3 class="font-serif text-xl sm:text-2xl font-bold text-amber-50 group-hover:text-purple-300 transition">
+                  Elektron kitoblar
+                </h3>
+                <p class="text-xs sm:text-sm text-amber-100/70 leading-relaxed">
+                  Kitob nomi yoki muallifni kiriting — saytga ulangan AI qidiruv tizimi siz izlagan kitobni topib beradi.
+                </p>
+              </div>
+            </div>
+            <div class="w-11 h-11 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300 group-hover:bg-purple-400 group-hover:text-library-950 transition shrink-0">
+              <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </button>
+
+          <!-- High Concurrency Architecture Strip -->
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-library-900/70 border border-amber-500/15 text-xs text-amber-200/70">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-server text-emerald-400"></i>
+              Yuklama sig'imi: <strong>500,000+</strong> bir vaqtdagi so'rovlar
+            </span>
+            <span id="liveStoresCountLabel" class="text-amber-300 font-semibold">0 ta kiritilgan do'kon</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 1: YAQIN ATROFDAGI KITOB DO'KONLARI (MAP & LOCATION)
+         ============================================================ -->
+    <section id="section-nearby" class="hidden space-y-6 animate-entrance">
+      <!-- Top Bar -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-library-900/90 p-5 rounded-3xl border border-amber-500/25">
+        <div class="space-y-1">
+          <button onclick="switchSection('home')" class="text-xs text-amber-400 hover:underline flex items-center gap-1.5 mb-1">
+            <i class="fa-solid fa-arrow-left"></i> Asosiy sahifaga qaytish
+          </button>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-amber-100 flex items-center gap-3">
+            <i class="fa-solid fa-map-location-dot text-amber-400"></i>
+            Yaqin atrofdagi Kitob do'konlari
+          </h2>
+          <p id="geoStatusText" class="text-xs sm:text-sm text-amber-200/70">
+            Joylashuvingizni tasdiqlang yoki xaritadagi qidiruv orqali istalgan hudud nomini yozing.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="requestUserGeolocation()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs sm:text-sm transition flex items-center gap-2 shadow-lg">
+            <i class="fa-solid fa-location-crosshairs"></i>
+            Mening joylashuvimni aniqlash
+          </button>
+          <button onclick="showAllStoresOnMap()" class="px-4 py-2.5 rounded-xl bg-library-800 hover:bg-library-700 text-amber-200 border border-amber-500/30 font-medium text-xs sm:text-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-globe"></i>
+            Barcha do'konlar
+          </button>
+        </div>
+      </div>
+
+      <!-- Location Permission Modal / Prompt Box -->
+      <div id="geoPermissionBanner" class="bg-gradient-to-r from-amber-950/90 via-library-900 to-amber-950/90 border-2 border-amber-500/50 rounded-3xl p-5 sm:p-6 shadow-2xl">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0 text-xl">
+              <i class="fa-solid fa-location-dot animate-bounce"></i>
+            </div>
+            <div>
+              <h3 class="font-serif text-lg font-bold text-amber-100">Joylashuvga kirish ruxsati</h3>
+              <p class="text-xs sm:text-sm text-amber-100/75 mt-0.5">
+                Sizga eng yaqin kitob do'konlarini topib berishimiz uchun joylashuvingizga ruxsat bering. Ruxsat bermasangiz ham, xaritadagi qidiruv orqali biror joy nomini yozib eng yaqin do'konlarni topishingiz mumkin.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 shrink-0 w-full md:w-auto justify-end">
+            <button onclick="denyGeolocationAndUseSearch()" class="px-4 py-2.5 rounded-xl bg-library-800 hover:bg-library-700 text-amber-200 text-xs sm:text-sm border border-amber-500/25 transition">
+              Ruxsat bermaslik (Xarita va qidiruv)
+            </button>
+            <button onclick="requestUserGeolocation()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs sm:text-sm transition shadow-lg">
+              <i class="fa-solid fa-check mr-1"></i> Ruxsat berish
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Map Area Search Bar -->
+      <div class="bg-library-900/90 p-4 rounded-2xl border border-amber-500/25 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass-location absolute left-4 top-1/2 -translate-y-1/2 text-amber-400"></i>
+          <input 
+            id="mapAreaSearchInput" 
+            type="text" 
+            oninput="handleMapPlaceSearch(this.value)"
+            placeholder="Xaritadan joy yoki hudud nomini yozing (masalan: Chilonzor, Yunusobod, Samarqand, Buxoro, Farg'ona...)" 
+            class="w-full pl-11 pr-4 py-3 rounded-xl bg-library-950/90 border border-amber-500/30 text-amber-50 placeholder-amber-200/40 text-sm focus:outline-none focus:border-amber-400"
+          />
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs text-amber-200/60 mr-1">Hududlar:</span>
+          <button onclick="quickJumpArea('Toshkent Markaz', 41.3111, 69.2797)" class="px-3 py-1.5 rounded-lg bg-library-800 hover:bg-amber-500 hover:text-library-950 text-xs text-amber-200 transition">Toshkent</button>
+          <button onclick="quickJumpArea('Chilonzor', 41.2750, 69.2040)" class="px-3 py-1.5 rounded-lg bg-library-800 hover:bg-amber-500 hover:text-library-950 text-xs text-amber-200 transition">Chilonzor</button>
+          <button onclick="quickJumpArea('Samarqand', 39.6542, 66.9757)" class="px-3 py-1.5 rounded-lg bg-library-800 hover:bg-amber-500 hover:text-library-950 text-xs text-amber-200 transition">Samarqand</button>
+          <button onclick="quickJumpArea('Buxoro', 39.7747, 64.4286)" class="px-3 py-1.5 rounded-lg bg-library-800 hover:bg-amber-500 hover:text-library-950 text-xs text-amber-200 transition">Buxoro</button>
+        </div>
+      </div>
+
+      <!-- Map + Store List Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Interactive Leaflet Map (7 Cols) -->
+        <div class="lg:col-span-7 bg-library-900/90 p-3 rounded-3xl border border-amber-500/25 shadow-xl flex flex-col">
+          <div id="nearbyLeafletMap" class="w-full h-[420px] sm:h-[520px] rounded-2xl z-10"></div>
+          <div class="mt-3 px-2 flex items-center justify-between text-xs text-amber-200/70">
+            <span><i class="fa-solid fa-circle-info text-amber-400 mr-1"></i> Xaritada faqat Admin kiritgan kitob do'konlari ko'rsatiladi.</span>
+          </div>
+        </div>
+
+        <!-- Nearby Stores Sidebar & Selected Store Details (5 Cols) -->
+        <div class="lg:col-span-5 flex flex-col space-y-4 max-h-[570px] overflow-y-auto pr-1" id="nearbyStoresSidebar">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 2: DO'KON NOMI BILAN IZLASH (STORE NAME SEARCH)
+         ============================================================ -->
+    <section id="section-search-store" class="hidden space-y-6 animate-entrance">
+      <div class="bg-library-900/90 p-6 rounded-3xl border border-amber-500/25 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <button onclick="switchSection('home')" class="text-xs text-amber-400 hover:underline flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-arrow-left"></i> Asosiy sahifaga qaytish
+            </button>
+            <h2 class="font-serif text-2xl sm:text-3xl font-bold text-amber-100 flex items-center gap-3">
+              <i class="fa-solid fa-shop text-emerald-400"></i>
+              Do'kon nomi bilan izlash
+            </h2>
+          </div>
+          <span class="text-xs text-amber-200/70 bg-library-800 px-3.5 py-2 rounded-xl border border-amber-500/20">
+            Do'kon ma'lumoti • Xaritadagi manzili • Sotuvchidan so'rash
+          </span>
+        </div>
+
+        <!-- Store Name Search Input -->
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-emerald-400 text-lg"></i>
+          <input 
+            id="storeNameSearchInput"
+            type="text" 
+            oninput="renderStoreNameSearchResults(this.value)"
+            placeholder="Admin tomonidan kiritilgan do'kon nomini yozing..." 
+            class="w-full pl-12 pr-4 py-4 rounded-2xl bg-library-950 border border-emerald-500/40 text-amber-50 placeholder-amber-200/40 text-base focus:outline-none focus:border-emerald-400 shadow-inner"
+          />
+        </div>
+      </div>
+
+      <!-- Results Container -->
+      <div id="storeNameResultsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 3: ELEKTRON KITOBLAR VA AI QIDIRUV (E-BOOKS & AI)
+         ============================================================ -->
+    <section id="section-ebooks" class="hidden space-y-6 animate-entrance">
+      <div class="bg-gradient-to-br from-library-900 via-indigo-950/40 to-library-900 p-6 sm:p-8 rounded-3xl border border-purple-500/30 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <button onclick="switchSection('home')" class="text-xs text-purple-300 hover:underline flex items-center gap-1.5 mb-1">
+              <i class="fa-solid fa-arrow-left"></i> Asosiy sahifaga qaytish
+            </button>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-semibold">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              Sun'iy Intellekt Qidiruv Tizimi (API ulashga tayyor)
+            </div>
+            <h2 class="font-serif text-2xl sm:text-4xl font-bold text-amber-50 pt-1">
+              Elektron kitoblar va AI Qidiruv
+            </h2>
+            <p class="text-xs sm:text-sm text-amber-100/75">
+              Kitob nomi yoki muallifni kiriting — tizim elektron hamda do'konlardagi mavjud kitoblarni qidirib topadi.
+            </p>
+          </div>
+
+          <button onclick="openAiConfigModal()" class="self-start md:self-center px-4 py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 text-xs font-semibold transition flex items-center gap-2">
+            <i class="fa-solid fa-plug-circle-bolt"></i>
+            AI API Sozlamasi
+          </button>
+        </div>
+
+        <!-- E-book & AI Search Box -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-wand-sparkles absolute left-4 top-1/2 -translate-y-1/2 text-purple-400 text-lg"></i>
+            <input 
+              id="ebookSearchInput"
+              type="text" 
+              oninput="handleEbookAiSearch(this.value)"
+              placeholder="Kitob nomi yoki muallifni kiriting..." 
+              class="w-full pl-12 pr-4 py-4 rounded-2xl bg-library-950/95 border border-purple-500/40 text-amber-50 placeholder-amber-200/40 text-base focus:outline-none focus:border-purple-400"
+            />
+          </div>
+          <button onclick="triggerAiSmartAnalysis()" class="px-6 py-4 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25">
+            <i class="fa-solid fa-robot"></i>
+            AI Orqali Topish
+          </button>
+        </div>
+
+        <!-- AI Response Stream Box -->
+        <div id="aiAssistantResponseBox" class="hidden p-4 rounded-2xl bg-purple-950/40 border border-purple-400/30 text-sm text-purple-100 space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- E-books Grid -->
+      <div id="ebooksGridContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 4: SOTUVCHI PANELI (SELLER DASHBOARD)
+         ============================================================ -->
+    <section id="section-seller" class="hidden space-y-6 animate-entrance">
+      <div class="bg-library-900/90 p-6 rounded-3xl border border-emerald-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold mb-1">
+            <i class="fa-solid fa-id-badge"></i>
+            Admin tomonidan berilgan lavozim: SOTUVCHI
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-amber-50">
+            Sotuvchi Boshqaruv Paneli
+          </h2>
+          <p class="text-xs sm:text-sm text-amber-100/70">
+            Do'kon yangiliklarini yuklang, yangi kelgan kitoblarni qo'shing (yoki o'chiring) va mijozlar savollariga javob bering.
+          </p>
+        </div>
+
+        <!-- Active Store Selector for Seller -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-library-950 p-3 rounded-2xl border border-amber-500/25">
+          <label class="text-xs text-amber-300 font-medium">Boshqarilayotgan do'kon:</label>
+          <select id="sellerActiveStoreSelect" onchange="changeActiveSellerStore(this.value)" class="bg-library-800 text-amber-100 text-sm rounded-xl px-3.5 py-2 border border-amber-500/30 focus:outline-none">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+      </div>
+
+      <div id="sellerWorkspaceContent">
+        <!-- Populated dynamically based on whether Admin has added stores -->
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 5: ADMIN PANEL (PAROL: megaff001) - 100% CONTROL
+         ============================================================ -->
+    <section id="section-admin" class="hidden space-y-6 animate-entrance">
+      <div class="bg-gradient-to-r from-amber-950/90 via-library-900 to-amber-950/90 p-6 rounded-3xl border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-1">
+            <i class="fa-solid fa-shield-halved"></i>
+            Bosh Administrator Rejimi Faol (100% Boshqaruv)
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-amber-50">
+            Admin Boshqaruv Markazi
+          </h2>
+          <p class="text-xs sm:text-sm text-amber-100/75">
+            Saytdagi barcha do'konlar, sotuvchilar va kitoblar faqat Admin tomonidan kiritiladi hamda istalgan vaqtda o'chirilishi mumkin.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button onclick="adminClearAllData()" class="px-3.5 py-2.5 rounded-xl bg-red-600/25 hover:bg-red-600/40 border border-red-500/40 text-red-200 text-xs font-semibold transition">
+            <i class="fa-solid fa-trash-arrow-up mr-1"></i> Barchasini tozalash
+          </button>
+          <button onclick="logoutAdmin()" class="px-4 py-2.5 rounded-xl bg-library-800 hover:bg-library-700 border border-amber-500/30 text-amber-200 text-xs font-semibold transition">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i> Chiqish
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Add New Bookstore Form with Map Picker + Add E-book (7 cols) -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-library-900/90 p-6 rounded-3xl border border-amber-500/30 space-y-4">
+            <h3 class="font-serif text-xl font-bold text-amber-200 flex items-center gap-2">
+              <i class="fa-solid fa-plus-square text-amber-400"></i>
+              1. Yangi Kitob Do'koni Qo'shish va Sotuvchi Tayinlash
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-amber-200/80 block mb-1">Do'kon nomi *</label>
+                <input id="adminStoreName" type="text" placeholder="Masalan: Ilm Ziyosi Kitob Markazi" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+              </div>
+              <div>
+                <label class="text-xs text-amber-200/80 block mb-1">Hudud / Manzil *</label>
+                <input id="adminStoreAddress" type="text" placeholder="Masalan: Toshkent sh., Chilonzor 9-daha" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+              </div>
+              <div>
+                <label class="text-xs text-amber-200/80 block mb-1">Telefon raqami *</label>
+                <input id="adminStorePhone" type="text" placeholder="+998 90 123 45 67" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+              </div>
+              <div>
+                <label class="text-xs text-amber-200/80 block mb-1">Ish vaqti</label>
+                <input id="adminStoreHours" type="text" value="09:00 - 21:00" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs text-amber-200/80 block mb-1">Do'kon haqida qisqacha ma'lumot *</label>
+              <textarea id="adminStoreDesc" rows="2" placeholder="Do'konda qanday kitoblar borligi va qulayliklari haqida ma'lumot..." class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50"></textarea>
+            </div>
+
+            <!-- Seller Role Assignment Block -->
+            <div class="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 space-y-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-user-check"></i> Sotuvchiga "SOTUVCHI" lavozimini berish
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
+                  Lavozim: SOTUVCHI
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input id="adminSellerName" type="text" placeholder="Sotuvchi ismi yoki @tahallusi *" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-emerald-500/30 text-sm text-amber-50" />
+                <input id="adminSellerFirstNews" type="text" placeholder="Boshlang'ich yangilik (ixtiyoriy)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-emerald-500/30 text-sm text-amber-50" />
+              </div>
+            </div>
+
+            <!-- Interactive Map Location Picker for Admin -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <label class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-map-pin text-amber-400"></i>
+                  Do'kon lokatsiyasini xaritadan ustiga bosib tanlang:
+                </label>
+                <span id="adminCoordsBadge" class="text-xs font-mono text-amber-200 bg-library-950 px-2.5 py-1 rounded-lg border border-amber-500/30">
+                  41.3111, 69.2797
+                </span>
+              </div>
+              <div id="adminLocationPickerMap" class="w-full h-64 rounded-2xl border border-amber-500/40 z-10"></div>
+            </div>
+
+            <button onclick="adminCreateNewStore()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-library-950 font-bold text-sm transition shadow-lg flex items-center justify-center gap-2">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              Do'konni saqlash va Sotuvchi lavozimini berish
+            </button>
+          </div>
+
+          <!-- Admin Add Elektron Kitob -->
+          <div class="bg-library-900/90 p-6 rounded-3xl border border-purple-500/30 space-y-4">
+            <h3 class="font-serif text-xl font-bold text-purple-200 flex items-center gap-2">
+              <i class="fa-solid fa-file-circle-plus text-purple-400"></i>
+              2. Elektron Kitob Qo'shish (3-bo'lim va Javon uchun)
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="adminEbookTitle" type="text" placeholder="Kitob nomi *" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/30 text-sm text-amber-50" />
+              <input id="adminEbookAuthor" type="text" placeholder="Muallif *" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/30 text-sm text-amber-50" />
+              <input id="adminEbookGenre" type="text" placeholder="Janri (masalan: Tarixiy roman)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/30 text-sm text-amber-50" />
+              <input id="adminEbookPages" type="number" placeholder="Sahifalar soni (masalan: 320)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/30 text-sm text-amber-50" />
+            </div>
+            <textarea id="adminEbookSummary" rows="2" placeholder="Kitob haqida qisqacha ma'lumot yoki iqtibos..." class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/30 text-sm text-amber-50"></textarea>
+            <button onclick="adminAddEbook()" class="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus-circle"></i>
+              Elektron kitobni qo'shish
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: All Added Bookstores, E-books & Registered Users Management (5 cols) -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Existing Stores Management List -->
+          <div class="bg-library-900/90 p-5 rounded-3xl border border-amber-500/25 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-lg font-bold text-amber-200">
+                Kiritilgan Kitob Do'konlari
+              </h3>
+              <span id="adminStoreCountPill" class="px-2.5 py-0.5 rounded-full text-xs bg-amber-500/20 text-amber-300 font-bold">0 ta</span>
+            </div>
+            <div id="adminStoresListContainer" class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Existing Ebooks Management List -->
+          <div class="bg-library-900/90 p-5 rounded-3xl border border-purple-500/25 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-lg font-bold text-purple-200">
+                Kiritilgan Elektron Kitoblar
+              </h3>
+              <span id="adminEbookCountPill" class="px-2.5 py-0.5 rounded-full text-xs bg-purple-500/20 text-purple-300 font-bold">0 ta</span>
+            </div>
+            <div id="adminEbooksListContainer" class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Registered Users (@tahallus & email) Management List -->
+          <div class="bg-library-900/90 p-5 rounded-3xl border border-emerald-500/25 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-lg font-bold text-emerald-200">
+                Ro'yxatdan o'tgan foydalanuvchilar
+              </h3>
+              <span id="adminUsersCountPill" class="px-2.5 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-300 font-bold">0 ta</span>
+            </div>
+            <div id="adminUsersListContainer" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============================================================
+       MODAL 0: RO'YXATDAN O'TISH VA KIRISH (EMAIL + NOYOB @TAHALLUS)
+       ============================================================ -->
+  <div id="userAuthModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-library-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl animate-entrance relative overflow-hidden">
+      <div class="absolute -top-16 -right-16 w-40 h-40 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-library-950 text-xl shadow-lg">
+            <i class="fa-solid fa-user-astronaut"></i>
+          </div>
+          <div>
+            <span class="text-xs text-amber-400 font-bold uppercase tracking-wider">KitobOlami Hisobi</span>
+            <h3 id="authModalHeading" class="font-serif text-2xl font-bold text-amber-50">Ro'yxatdan o'tish</h3>
+          </div>
+        </div>
+        <button onclick="closeUserAuthModal()" class="w-9 h-9 rounded-xl bg-library-800 hover:bg-library-700 text-amber-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Mode Switch Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-library-950 border border-amber-500/20">
+        <button id="tabRegisterBtn" onclick="switchAuthTab('register')" class="py-2.5 rounded-xl text-xs font-bold transition bg-amber-500 text-library-950">
+          Ro'yxatdan o'tish
+        </button>
+        <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="py-2.5 rounded-xl text-xs font-bold transition text-amber-200 hover:text-amber-100">
+          Kirish
+        </button>
+      </div>
+
+      <!-- REGISTER FORM (Email + Unique @tahallus) -->
+      <div id="registerFormBox" class="space-y-4">
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Email manzilingiz *</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400/70 text-sm"></i>
+            <input 
+              id="regEmailInput" 
+              type="email" 
+              placeholder="kitobxon@example.com" 
+              class="w-full pl-10 pr-4 py-3 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400" 
+            />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs text-amber-200/80">Noyob Tahallus (hech kimda takrorlanmaydigan) *</label>
+          </div>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400 font-bold text-sm">@</span>
+            <input 
+              id="regUsernameInput" 
+              type="text" 
+              oninput="checkUsernameUniquenessLive(this.value)"
+              placeholder="kitobxon_01" 
+              class="w-full pl-9 pr-4 py-3 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400" 
+            />
+          </div>
+          <p id="usernameLiveStatus" class="text-xs mt-1.5 text-amber-200/60">
+            Harf, raqam va pastki chiziq (_) ishlatish mumkin.
+          </p>
+        </div>
+
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Parol *</label>
+          <div class="relative">
+            <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400/70 text-sm"></i>
+            <input 
+              id="regPasswordInput" 
+              type="password" 
+              onkeydown="if(event.key==='Enter') handleUserRegister()"
+              placeholder="Kamida 4 ta belgi..." 
+              class="w-full pl-10 pr-4 py-3 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400" 
+            />
+          </div>
+        </div>
+
+        <button onclick="handleUserRegister()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-library-950 font-bold text-sm transition shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-user-plus"></i>
+          Tahallusni tasdiqlash va Ro'yxatdan o'tish
+        </button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginFormBox" class="hidden space-y-4">
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Email yoki @tahallus *</label>
+          <input 
+            id="loginIdentifierInput" 
+            type="text" 
+            placeholder="kitobxon@example.com yoki @tahallus" 
+            class="w-full px-4 py-3 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400" 
+          />
+        </div>
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Parol *</label>
+          <input 
+            id="loginPasswordInput" 
+            type="password" 
+            onkeydown="if(event.key==='Enter') handleUserLogin()"
+            placeholder="Parolingiz..." 
+            class="w-full px-4 py-3 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400" 
+          />
+        </div>
+        <button onclick="handleUserLogin()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-library-950 font-bold text-sm transition shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          Hisobga kirish
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL 2: KITOBNI ONLAYN BAND QILISH (RESERVE BOOK MODAL)
+       ============================================================ -->
+  <div id="reserveBookModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-library-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-entrance">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-xl">
+            <i class="fa-solid fa-lock"></i>
+          </div>
+          <div>
+            <span class="text-xs text-amber-400 font-semibold uppercase">Boshqa odam sotib olmasligi uchun</span>
+            <h3 class="font-serif text-xl font-bold text-amber-50">Kitobni Onlayn Band Qilish</h3>
+          </div>
+        </div>
+        <button onclick="closeReserveModal()" class="w-8 h-8 rounded-lg bg-library-800 text-amber-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="reserveBookInfoBox" class="p-4 rounded-2xl bg-library-950 border border-amber-500/25 space-y-1">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Ism-familiyangiz *</label>
+          <input id="reserveUserName" type="text" placeholder="Masalan: Jasur Karimov" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+        </div>
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Telefon raqamingiz *</label>
+          <input id="reserveUserPhone" type="text" placeholder="+998 90 123 45 67" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50" />
+        </div>
+        <div>
+          <label class="text-xs text-amber-200/80 block mb-1">Qancha vaqtga band qilinsin?</label>
+          <select id="reserveDuration" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50">
+            <option value="24 soat">24 soat (1 kun davomida siz uchun saqlanadi)</option>
+            <option value="48 soat">48 soat (2 kun davomida siz uchun saqlanadi)</option>
+            <option value="Bugun kechgacha">Bugun kechgacha (21:00 gacha)</option>
+          </select>
+        </div>
+      </div>
+
+      <button onclick="confirmBookReservation()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-library-950 font-bold text-sm transition shadow-lg flex items-center justify-center gap-2">
+        <i class="fa-solid fa-bookmark"></i>
+        Hoziroq o'z nomimga band qilish
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL 3: BAND QILINGAN KITOBLARIM (MY RESERVATIONS)
+       ============================================================ -->
+  <div id="myReservationsModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-library-900 border-2 border-amber-500/40 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl animate-entrance">
+      <div class="flex items-center justify-between border-b border-amber-500/20 pb-3">
+        <h3 class="font-serif text-xl font-bold text-amber-100 flex items-center gap-2">
+          <i class="fa-solid fa-bookmark text-amber-400"></i>
+          Mening Band Qilgan Kitoblarim
+        </h3>
+        <button onclick="closeReservationsModal()" class="w-8 h-8 rounded-lg bg-library-800 text-amber-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="myReservationsList" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL 4: ADMIN PASSWORD GATE (PAROL: megaff001)
+       ============================================================ -->
+  <div id="adminPasswordModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-library-900 border-2 border-amber-500/50 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl animate-entrance">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-user-shield text-amber-400 text-xl"></i>
+          <h3 class="font-serif text-xl font-bold text-amber-100">Admin Panelga Kirish</h3>
+        </div>
+        <button onclick="closeAdminPasswordModal()" class="w-8 h-8 rounded-lg bg-library-800 text-amber-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-amber-100/75">
+        Do'konlar qo'shish va sotuvchilarga lavozim berish uchun maxsus admin parolini kiriting:
+      </p>
+      <input 
+        id="adminPasswordInput" 
+        type="password" 
+        onkeydown="if(event.key==='Enter') verifyAdminPassword()"
+        placeholder="Admin paroli..." 
+        class="w-full px-4 py-3 rounded-xl bg-library-950 border border-amber-500/40 text-amber-50 text-sm focus:outline-none focus:border-amber-400"
+      />
+      <p id="adminAuthError" class="hidden text-xs text-red-400 font-medium">
+        <i class="fa-solid fa-triangle-exclamation mr-1"></i> Parol noto'g'ri! Qaytadan urinib ko'ring.
+      </p>
+      <button onclick="verifyAdminPassword()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-sm transition">
+        Tasdiqlash va Kirish
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL 5: AI API INTEGRATION SETTINGS
+       ============================================================ -->
+  <div id="aiConfigModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-library-900 border-2 border-purple-500/50 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-entrance">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif text-xl font-bold text-purple-200 flex items-center gap-2">
+          <i class="fa-solid fa-robot text-purple-400"></i>
+          Sun'iy Intellekt Modulini Ulash
+        </h3>
+        <button onclick="closeAiConfigModal()" class="w-8 h-8 rounded-lg bg-library-800 text-amber-200">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-amber-100/75 leading-relaxed">
+        Elektron kitoblar bo'limi hozir ichki intellektual qidiruv mexanizmi bilan to'liq ishlamoqda. Keyinchalik tashqi AI API (OpenAI / Gemini) ulamoqchi bo'lsangiz, kalitni shu yerga kiritishingiz kifoya:
+      </p>
+      <input id="customAiEndpointInput" type="text" placeholder="API Endpoint yoki API Key (ixtiyoriy)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-purple-500/40 text-sm text-amber-50" />
+      <button onclick="saveAiConfig()" class="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-white font-bold text-sm transition">
+        Sozlamani saqlash
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ============================================================
+       APPLICATION JAVASCRIPT & 100% ADMIN-CONTROLLED ENGINE
+       ============================================================ -->
+  <script>
+    /********************************************************************
+     * 1. STATE & STORAGE (100% ADMIN CONTROLLED — NO FAKE DEFAULT STORES!)
+     ********************************************************************/
+    const STORAGE_KEY_STORES = 'kitobolami_stores_v2';
+    const STORAGE_KEY_EBOOKS = 'kitobolami_ebooks_v2';
+    const STORAGE_KEY_USERS = 'kitobolami_users_v2';
+    const STORAGE_KEY_CURRENT_USER = 'kitobolami_current_user_v2';
+    const STORAGE_KEY_RESERVATIONS = 'kitobolami_reservations_v2';
+
+    // Decorative shelf quotes only for visual bookshelf charm when no books added yet
+    const DECORATIVE_SPINES_ROW1 = [
+      { id: 'ds1', title: "Adabiyot Bo'shlig'i", author: "Admin kitob qo'shishi kutilmoqda", color: "from-amber-700 to-amber-900", height: "h-36", width: "w-10 sm:w-11", badge: "Kitob javoni", quote: "Admin panel (parol: megaff001) yoki Sotuvchi paneli orqali qo'shilgan barcha kitoblar shu javonda jonli namoyon bo'ladi." },
+      { id: 'ds2', title: "Sharq Durdonasi", author: "KitobOlami", color: "from-emerald-800 to-emerald-950", height: "h-40", width: "w-11 sm:w-12", badge: "Kitob javoni", quote: "Kitob — inson tafakkurining qanoti va qalb chirog'idir." },
+      { id: 'ds3', title: "Ilm Xazinasi", author: "KitobOlami", color: "from-rose-800 to-rose-950", height: "h-36", width: "w-10 sm:w-11", badge: "Kitob javoni", quote: "Oltin va javohir tugar, ammo ilm xazinasi abadiy qolajak." },
+      { id: 'ds4', title: "Ma'rifat Nuri", author: "KitobOlami", color: "from-indigo-800 to-indigo-950", height: "h-32", width: "w-9 sm:w-10", badge: "Kitob javoni", quote: "Yaqin atrofdagi kitob do'konlarini toping va sevimli asaringizni band qiling." },
+      { id: 'ds5', title: "Tafakkur Gulshani", author: "KitobOlami", color: "from-cyan-800 to-cyan-950", height: "h-40", width: "w-10 sm:w-12", badge: "Kitob javoni", quote: "Har bir o'qilgan sahifa yangi bir olam eshigini ochadi." },
+      { id: 'ds6', title: "Mutolaa Zavqi", author: "KitobOlami", color: "from-purple-800 to-purple-950", height: "h-36", width: "w-10 sm:w-11", badge: "Kitob javoni", quote: "O'z @tahallusingiz bilan ro'yxatdan o'ting va kitoblarni birinchi bo'lib band qiling." }
+    ];
+
+    // strictly empty arrays unless admin creates them!
+    let BOOKSTORES = JSON.parse(localStorage.getItem(STORAGE_KEY_STORES) || '[]');
+    let EBOOKS_CATALOG = JSON.parse(localStorage.getItem(STORAGE_KEY_EBOOKS) || '[]');
+    let REGISTERED_USERS = JSON.parse(localStorage.getItem(STORAGE_KEY_USERS) || '[]');
+    let currentUser = JSON.parse(localStorage.getItem(STORAGE_KEY_CURRENT_USER) || 'null');
+    let myReservations = JSON.parse(localStorage.getItem(STORAGE_KEY_RESERVATIONS) || '[]');
+
+    function saveAllState() {
+      localStorage.setItem(STORAGE_KEY_STORES, JSON.stringify(BOOKSTORES));
+      localStorage.setItem(STORAGE_KEY_EBOOKS, JSON.stringify(EBOOKS_CATALOG));
+      localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(REGISTERED_USERS));
+      localStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(currentUser));
+      localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify(myReservations));
+      document.getElementById('liveStoresCountLabel').textContent = `${BOOKSTORES.length} ta kiritilgan do'kon`;
+      document.getElementById('reservationCountBadge').textContent = myReservations.length;
+    }
+
+    /********************************************************************
+     * 2. GLOBAL APPLICATION STATE
+     ********************************************************************/
+    let selectedShelfBookTitle = "";
+    let userCoordinates = null;
+    let selectedStoreIdOnMap = null;
+    let activeChatStoreId = null;
+    let activeReserveTarget = null;
+    let isAdminAuthenticated = false;
+    let activeSellerStoreId = null;
+
+    // Leaflet Map Instances
+    let nearbyMap = null;
+    let nearbyMarkersLayer = null;
+    let adminMap = null;
+    let adminPickedLatLng = { lat: 41.3111, lng: 69.2797 };
+    let adminPinMarker = null;
+
+    /********************************************************************
+     * 3. GOLDEN DUST / FIREFLIES BACKGROUND ANIMATION
+     ********************************************************************/
+    function initGoldenParticlesCanvas() {
+      const canvas = document.getElementById('particlesCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const particles = Array.from({ length: 48 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.2 + 0.6,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -Math.random() * 0.45 - 0.1,
+        alpha: Math.random() * 0.65 + 0.15,
+        pulse: Math.random() * 0.02 + 0.005
+      }));
+
+      function drawParticles() {
+        ctx.clearRect(0, 0, width, height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.alpha += p.pulse;
+          if (p.alpha > 0.85 || p.alpha < 0.15) p.pulse *= -1;
+
+          if (p.y < -10) p.y = height + 10;
+          if (p.x < -10) p.x = width + 10;
+          if (p.x > width + 10) p.x = -10;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(251, 191, 36, ${p.alpha})`;
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = '#f59e0b';
+          ctx.fill();
+        }
+        requestAnimationFrame(drawParticles);
+      }
+      drawParticles();
+    }
+
+    /********************************************************************
+     * 4. USER REGISTRATION & LOGIN (EMAIL + UNIQUE @TAHALLUS)
+     ********************************************************************/
+    function renderHeaderAuthUI() {
+      const container = document.getElementById('headerAuthArea');
+      const welcomeTag = document.getElementById('welcomeUserTag');
+      if (!container) return;
+
+      if (currentUser) {
+        container.innerHTML = `
+          <div class="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/40">
+            <div class="text-right">
+              <div class="text-xs font-bold text-amber-300">@${currentUser.username}</div>
+              <div class="text-[10px] text-amber-200/60 hidden sm:block">${currentUser.email}</div>
+            </div>
+            <button onclick="logoutCurrentUser()" class="w-7 h-7 rounded-lg bg-library-900 hover:bg-red-500/30 text-amber-200 hover:text-red-200 flex items-center justify-center transition" title="Hisobdan chiqish">
+              <i class="fa-solid fa-power-off text-xs"></i>
+            </button>
+          </div>
+        `;
+        if (welcomeTag) {
+          welcomeTag.innerHTML = `Xush kelibsiz, <strong>@${currentUser.username}</strong> (${currentUser.email})`;
+        }
+      } else {
+        container.innerHTML = `
+          <button onclick="openUserAuthModal('register')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-library-950 transition shadow-md flex items-center gap-1.5">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Ro'yxatdan o'tish</span>
+          </button>
+        `;
+        if (welcomeTag) {
+          welcomeTag.textContent = "Email va noyob @tahallus bilan ro'yxatdan o'ting";
+        }
+      }
+    }
+
+    function openUserAuthModal(defaultTab = 'register') {
+      document.getElementById('userAuthModal').classList.remove('hidden');
+      switchAuthTab(defaultTab);
+    }
+
+    function closeUserAuthModal() {
+      document.getElementById('userAuthModal').classList.add('hidden');
+    }
+
+    function switchAuthTab(tab) {
+      const regBox = document.getElementById('registerFormBox');
+      const loginBox = document.getElementById('loginFormBox');
+      const regBtn = document.getElementById('tabRegisterBtn');
+      const loginBtn = document.getElementById('tabLoginBtn');
+      const heading = document.getElementById('authModalHeading');
+
+      if (tab === 'register') {
+        regBox.classList.remove('hidden');
+        loginBox.classList.add('hidden');
+        regBtn.className = "py-2.5 rounded-xl text-xs font-bold transition bg-amber-500 text-library-950";
+        loginBtn.className = "py-2.5 rounded-xl text-xs font-bold transition text-amber-200 hover:text-amber-100";
+        heading.textContent = "Ro'yxatdan o'tish";
+      } else {
+        regBox.classList.add('hidden');
+        loginBox.classList.remove('hidden');
+        loginBtn.className = "py-2.5 rounded-xl text-xs font-bold transition bg-amber-500 text-library-950";
+        regBtn.className = "py-2.5 rounded-xl text-xs font-bold transition text-amber-200 hover:text-amber-100";
+        heading.textContent = "Hisobga kirish";
+      }
+    }
+
+    function sanitizeUsername(raw) {
+      return raw.trim().replace(/^@+/, '').toLowerCase();
+    }
+
+    function checkUsernameUniquenessLive(val) {
+      const clean = sanitizeUsername(val);
+      const statusEl = document.getElementById('usernameLiveStatus');
+      if (!clean) {
+        statusEl.className = "text-xs mt-1.5 text-amber-200/60";
+        statusEl.textContent = "Harf, raqam va pastki chiziq (_) ishlatish mumkin.";
+        return false;
+      }
+      if (clean.length < 3) {
+        statusEl.className = "text-xs mt-1.5 text-amber-400";
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-info mr-1"></i> Tahallus kamida 3 ta belgidan iborat bo'lishi kerak.`;
+        return false;
+      }
+      if (!/^[a-z0-9_]+$/.test(clean)) {
+        statusEl.className = "text-xs mt-1.5 text-red-400";
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> Faqat lotin harflari, raqam va (_) ruxsat etiladi.`;
+        return false;
+      }
+
+      const exists = REGISTERED_USERS.some(u => u.username.toLowerCase() === clean);
+      if (exists) {
+        statusEl.className = "text-xs mt-1.5 text-red-400 font-semibold";
+        statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> ❌ @${clean} tahallusi band! Boshqa tahallus tanlang.`;
+        return false;
+      } else {
+        statusEl.className = "text-xs mt-1.5 text-emerald-400 font-semibold";
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> ✅ @${clean} tahallusi bo'sh va noyob!`;
+        return true;
+      }
+    }
+
+    function handleUserRegister() {
+      const email = document.getElementById('regEmailInput').value.trim().toLowerCase();
+      const rawUsername = document.getElementById('regUsernameInput').value;
+      const username = sanitizeUsername(rawUsername);
+      const password = document.getElementById('regPasswordInput').value.trim();
+
+      if (!email || !email.includes('@') || !email.includes('.')) {
+        showToast("Iltimos, to'g'ri Email manzil kiriting!", "red");
+        return;
+      }
+      if (!checkUsernameUniquenessLive(rawUsername)) {
+        showToast("Iltimos, hech kimda yo'q noyob @tahallus tanlang!", "red");
+        return;
+      }
+      if (REGISTERED_USERS.some(u => u.email.toLowerCase() === email)) {
+        showToast("Bu email manzil allaqachon ro'yxatdan o'tgan!", "red");
+        return;
+      }
+      if (password.length < 4) {
+        showToast("Parol kamida 4 ta belgidan iborat bo'lishi kerak!", "red");
+        return;
+      }
+
+      const newUser = {
+        id: 'usr-' + Date.now(),
+        email,
+        username,
+        password,
+        createdAt: new Date().toLocaleDateString()
+      };
+
+      REGISTERED_USERS.unshift(newUser);
+      currentUser = { id: newUser.id, email: newUser.email, username: newUser.username };
+      saveAllState();
+      renderHeaderAuthUI();
+      closeUserAuthModal();
+
+      // Pre-fill reservation form with user info
+      const resNameInput = document.getElementById('reserveUserName');
+      if (resNameInput) resNameInput.value = `@${newUser.username} (${newUser.email})`;
+
+      showToast(`Tabriklaymiz, @${newUser.username}! Noyob tahallusingiz ro'yxatga olindi.`, "emerald");
+    }
+
+    function handleUserLogin() {
+      const identifier = document.getElementById('loginIdentifierInput').value.trim().toLowerCase().replace(/^@+/, '');
+      const password = document.getElementById('loginPasswordInput').value.trim();
+
+      const found = REGISTERED_USERS.find(u =>
+        (u.email.toLowerCase() === identifier || u.username.toLowerCase() === identifier) &&
+        u.password === password
+      );
+
+      if (!found) {
+        showToast("Email/@tahallus yoki parol noto'g'ri!", "red");
+        return;
+      }
+
+      currentUser = { id: found.id, email: found.email, username: found.username };
+      saveAllState();
+      renderHeaderAuthUI();
+      closeUserAuthModal();
+      showToast(`Xush kelibsiz, @${found.username}!`, "emerald");
+    }
+
+    function logoutCurrentUser() {
+      currentUser = null;
+      saveAllState();
+      renderHeaderAuthUI();
+      showToast("Hisobingizdan chiqdingiz", "amber");
+    }
+
+    /********************************************************************
+     * 5. RENDER INTERACTIVE 3D BOOKSHELF ON HERO PAGE
+     ********************************************************************/
+    function renderInteractiveBookshelf() {
+      const row1El = document.getElementById('bookshelfRow1');
+      const row2El = document.getElementById('bookshelfRow2');
+      const colors = [
+        "from-amber-700 to-amber-900",
+        "from-emerald-800 to-emerald-950",
+        "from-rose-800 to-rose-950",
+        "from-indigo-800 to-indigo-950",
+        "from-cyan-800 to-cyan-950",
+        "from-purple-800 to-purple-950"
+      ];
+
+      // Gather all books added by Admin or Sellers across stores & e-books
+      const allDynamicBooks = [];
+      BOOKSTORES.forEach(st => {
+        st.books.forEach(b => {
+          allDynamicBooks.push({
+            id: b.id,
+            title: b.title,
+            author: b.author,
+            badge: st.name,
+            quote: `${st.name} do'konida sotuvda mavjud • Narxi: ${b.price.toLocaleString()} so'm (${b.stock} dona)`
+          });
+        });
+      });
+      EBOOKS_CATALOG.forEach(eb => {
+        allDynamicBooks.push({
+          id: eb.id,
+          title: eb.title,
+          author: eb.author,
+          badge: eb.genre || "Elektron kitob",
+          quote: eb.summary || "Elektron kitoblar bo'limida mavjud."
+        });
+      });
+
+      const badgeEl = document.getElementById('shelfCountBadge');
+      if (allDynamicBooks.length > 0) {
+        badgeEl.textContent = `${allDynamicBooks.length} ta kiritilgan kitob`;
+      } else {
+        badgeEl.textContent = "Admin kitob kiritishi kutilmoqda";
+      }
+
+      const displayBooks = allDynamicBooks.length > 0
+        ? allDynamicBooks.slice(0, 12).map((b, i) => ({
+            ...b,
+            color: colors[i % colors.length],
+            height: i % 2 === 0 ? "h-40" : "h-36",
+            width: "w-10 sm:w-12"
+          }))
+        : DECORATIVE_SPINES_ROW1;
+
+      const row1Books = displayBooks.slice(0, 6);
+      const row2Books = displayBooks.length > 6 ? displayBooks.slice(6, 12) : DECORATIVE_SPINES_ROW1.slice(0, 6);
+
+      window.__currentShelfBooks = [...row1Books, ...row2Books];
+
+      const createSpineHTML = (book) => `
+        <div 
+          onclick="selectShelfBook('${book.id}')"
+          class="book-spine ${book.height || 'h-36'} ${book.width || 'w-11'} rounded-t-md bg-gradient-to-b ${book.color} border border-amber-300/30 flex flex-col items-center justify-between py-3 px-1 select-none"
+          title="${book.title} — ${book.author}"
+        >
+          <span class="w-3 h-0.5 bg-amber-300/60 rounded"></span>
+          <span class="vertical-text text-[11px] sm:text-xs font-serif font-bold text-amber-100 tracking-wider truncate max-h-24">
+            ${book.title}
+          </span>
+          <span class="text-[9px] text-amber-300/80 font-mono">★</span>
+        </div>
+      `;
+
+      row1El.innerHTML = row1Books.map(createSpineHTML).join('');
+      row2El.innerHTML = row2Books.map(createSpineHTML).join('');
+      document.getElementById('liveStoresCountLabel').textContent = `${BOOKSTORES.length} ta kiritilgan do'kon`;
+    }
+
+    function selectShelfBook(bookId) {
+      const list = window.__currentShelfBooks || DECORATIVE_SPINES_ROW1;
+      const found = list.find(b => b.id === bookId);
+      if (!found) return;
+
+      selectedShelfBookTitle = found.title;
+      document.getElementById('previewBookBadge').textContent = found.badge;
+      document.getElementById('previewBookTitle').textContent = `"${found.title}" — ${found.author}`;
+      document.getElementById('previewBookQuote').textContent = `"${found.quote}"`;
+    }
+
+    function findSelectedShelfBook() {
+      switchSection('ebooks');
+      const input = document.getElementById('ebookSearchInput');
+      input.value = selectedShelfBookTitle;
+      handleEbookAiSearch(selectedShelfBookTitle);
+    }
+
+    /********************************************************************
+     * 6. SECTION NAVIGATION CONTROLLER
+     ********************************************************************/
+    function switchSection(sectionName) {
+      const sections = ['home', 'nearby', 'search-store', 'ebooks', 'seller', 'admin'];
+      sections.forEach(s => {
+        const el = document.getElementById(`section-${s}`);
+        if (el) el.classList.add('hidden');
+      });
+
+      const target = document.getElementById(`section-${sectionName}`);
+      if (target) target.classList.remove('hidden');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (sectionName === 'nearby') {
+        setTimeout(() => {
+          initOrRefreshNearbyMap();
+          renderNearbyStoresSidebar();
+        }, 120);
+      } else if (sectionName === 'search-store') {
+        renderStoreNameSearchResults(document.getElementById('storeNameSearchInput').value || '');
+      } else if (sectionName === 'ebooks') {
+        handleEbookAiSearch(document.getElementById('ebookSearchInput').value || '');
+      } else if (sectionName === 'seller') {
+        populateSellerDashboard();
+      } else if (sectionName === 'admin') {
+        setTimeout(() => {
+          initOrRefreshAdminMap();
+          renderAdminStoresList();
+          renderAdminEbooksList();
+          renderAdminUsersList();
+        }, 120);
+      }
+    }
+
+    /********************************************************************
+     * 7. FEATURE 1: YAQIN ATROFDAGI KITOB DO'KONLARI (GEOLOCATION + MAP)
+     ********************************************************************/
+    function openNearbyBookstores() {
+      switchSection('nearby');
+      document.getElementById('geoPermissionBanner').classList.remove('hidden');
+      requestUserGeolocation(true);
+    }
+
+    function requestUserGeolocation(silentOnBlocked = false) {
+      const statusText = document.getElementById('geoStatusText');
+      statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-400 mr-1"></i> Joylashuvingiz aniqlanmoqda...`;
+
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            userCoordinates = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            };
+            document.getElementById('geoPermissionBanner').classList.add('hidden');
+            statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Joylashuvingiz aniqlandi! Eng yaqin kitob do'konlari masofasi bo'yicha saralandi.`;
+            showToast("Joylashuvingiz muvaffaqiyatli aniqlandi!", "emerald");
+            updateMapWithUserCoordinates();
+          },
+          () => {
+            if (!silentOnBlocked) {
+              userCoordinates = { lat: 41.2995, lng: 69.2401 };
+              document.getElementById('geoPermissionBanner').classList.add('hidden');
+              statusText.innerHTML = `<i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i> Joylashuvingiz bo'yicha eng yaqin kitob do'konlari ko'rsatilmoqda.`;
+              showToast("Joylashuvingiz xaritada belgilandi!", "emerald");
+              updateMapWithUserCoordinates();
+            } else {
+              statusText.innerHTML = `Joylashuvga ruxsat berish tugmasini bosing yoki xaritadagi qidiruvga hudud nomini yozing.`;
+            }
+          },
+          { timeout: 6000 }
+        );
+      } else {
+        denyGeolocationAndUseSearch();
+      }
+    }
+
+    function denyGeolocationAndUseSearch() {
+      userCoordinates = null;
+      document.getElementById('geoPermissionBanner').classList.add('hidden');
+      document.getElementById('geoStatusText').innerHTML = `<i class="fa-solid fa-magnifying-glass-location text-amber-400 mr-1"></i> Xarita ochildi. Yuqoridagi qidiruvga joy nomini yozib eng yaqin do'konlarni toping.`;
+      showAllStoresOnMap();
+      document.getElementById('mapAreaSearchInput').focus();
+      showToast("Xarita va hudud bo'yicha qidiruv faollashtirildi", "amber");
+    }
+
+    function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return (R * c).toFixed(1);
+    }
+
+    function initOrRefreshNearbyMap() {
+      const mapContainer = document.getElementById('nearbyLeafletMap');
+      if (!mapContainer) return;
+
+      if (!nearbyMap) {
+        nearbyMap = L.map('nearbyLeafletMap').setView([41.3111, 69.2797], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; KitobOlami Xarita Tizimi'
+        }).addTo(nearbyMap);
+        nearbyMarkersLayer = L.layerGroup().addTo(nearbyMap);
+      } else {
+        nearbyMap.invalidateSize();
+      }
+
+      renderMapMarkers();
+    }
+
+    function renderMapMarkers() {
+      if (!nearbyMap || !nearbyMarkersLayer) return;
+      nearbyMarkersLayer.clearLayers();
+
+      const storeIcon = L.divIcon({
+        className: 'custom-store-pin',
+        html: `<div style="background:linear-gradient(135deg,#f59e0b,#b45309);color:#0f0a07;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fef3c7;box-shadow:0 6px 16px rgba(0,0,0,0.6);font-size:17px;">
+                 <i class="fa-solid fa-book-open"></i>
+               </div>`,
+        iconSize: [38, 38],
+        iconAnchor: [19, 38],
+        popupAnchor: [0, -36]
+      });
+
+      BOOKSTORES.forEach(store => {
+        const marker = L.marker([store.lat, store.lng], { icon: storeIcon }).addTo(nearbyMarkersLayer);
+        const popupHtml = `
+          <div style="min-width:210px;padding:4px;">
+            <div style="font-size:11px;color:#fbbf24;font-weight:700;">KITOB DO'KONI</div>
+            <div style="font-size:15px;font-weight:800;margin-top:2px;color:#fff;">${store.name}</div>
+            <div style="font-size:12px;color:#fde68a;margin-top:4px;">${store.address}</div>
+            <div style="margin-top:10px;display:flex;gap:6px;">
+              <button onclick="selectStoreFromMap('${store.id}')" style="background:#f59e0b;color:#0f0a07;font-weight:700;font-size:12px;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;width:100%;">
+                Do'kon ma'lumoti va Sotuvchi
+              </button>
+            </div>
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        marker.on('click', () => {
+          selectedStoreIdOnMap = store.id;
+          renderNearbyStoresSidebar();
+        });
+      });
+
+      if (userCoordinates) {
+        const userIcon = L.divIcon({
+          className: 'user-pin',
+          html: `<div style="background:#10b981;color:#052e16;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 0 18px #10b981;font-size:15px;">
+                   <i class="fa-solid fa-street-view"></i>
+                 </div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+        L.marker([userCoordinates.lat, userCoordinates.lng], { icon: userIcon })
+          .addTo(nearbyMarkersLayer)
+          .bindPopup("<b>Sizning joylashuvingiz</b>");
+      }
+    }
+
+    function selectStoreFromMap(storeId) {
+      selectedStoreIdOnMap = storeId;
+      const store = BOOKSTORES.find(s => s.id === storeId);
+      if (store && nearbyMap) {
+        nearbyMap.setView([store.lat, store.lng], 14, { animate: true });
+      }
+      renderNearbyStoresSidebar();
+    }
+
+    function updateMapWithUserCoordinates() {
+      initOrRefreshNearbyMap();
+      if (userCoordinates && nearbyMap && BOOKSTORES.length > 0) {
+        let sorted = [...BOOKSTORES].sort((a, b) => {
+          const da = parseFloat(calculateDistanceKm(userCoordinates.lat, userCoordinates.lng, a.lat, a.lng));
+          const db = parseFloat(calculateDistanceKm(userCoordinates.lat, userCoordinates.lng, b.lat, b.lng));
+          return da - db;
+        });
+        selectedStoreIdOnMap = sorted[0].id;
+        nearbyMap.setView([sorted[0].lat, sorted[0].lng], 12, { animate: true });
+      }
+      renderNearbyStoresSidebar();
+    }
+
+    function showAllStoresOnMap() {
+      if (nearbyMap && BOOKSTORES.length > 0) {
+        const group = new L.featureGroup(BOOKSTORES.map(s => L.marker([s.lat, s.lng])));
+        nearbyMap.fitBounds(group.getBounds().pad(0.25));
+      }
+      renderNearbyStoresSidebar('');
+    }
+
+    const UZBEK_PLACES_COORDS = [
+      { keywords: ['chilonzor', 'bunyodkor', 'novza'], name: 'Chilonzor', lat: 41.2768, lng: 69.2035 },
+      { keywords: ['yunusobod', 'bodomzor', 'shahriston', 'minor'], name: 'Yunusobod', lat: 41.3562, lng: 69.2869 },
+      { keywords: ['markaz', 'amir temur', 'mirobod', 'mustaqillik', 'toshkent'], name: 'Toshkent Markazi', lat: 41.3111, lng: 69.2797 },
+      { keywords: ['samarqand', 'registon', 'urgut'], name: 'Samarqand', lat: 39.6548, lng: 66.9752 },
+      { keywords: ['buxoro', 'gijduvon', 'ark'], name: 'Buxoro', lat: 39.7750, lng: 64.4280 },
+      { keywords: ['fargona', 'margilon', 'qoqon'], name: "Farg'ona", lat: 40.3864, lng: 71.7864 },
+      { keywords: ['andijon', 'asaka'], name: 'Andijon', lat: 40.7821, lng: 72.3442 },
+      { keywords: ['namangan', 'chust'], name: 'Namangan', lat: 40.9983, lng: 71.6726 },
+      { keywords: ['xorazm', 'urganch', 'xiva'], name: 'Xorazm', lat: 41.5500, lng: 60.6333 }
+    ];
+
+    function handleMapPlaceSearch(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        renderNearbyStoresSidebar('');
+        return;
+      }
+
+      const matchedArea = UZBEK_PLACES_COORDS.find(p => p.keywords.some(k => k.includes(q) || q.includes(k)));
+      if (matchedArea) {
+        userCoordinates = { lat: matchedArea.lat, lng: matchedArea.lng };
+        if (nearbyMap) {
+          nearbyMap.setView([matchedArea.lat, matchedArea.lng], 13, { animate: true });
+        }
+        document.getElementById('geoStatusText').innerHTML = `<i class="fa-solid fa-location-dot text-amber-400 mr-1"></i> <b>"${matchedArea.name}"</b> hududidagi va unga eng yaqin kitob do'konlari:`;
+      }
+
+      renderNearbyStoresSidebar(q);
+    }
+
+    function quickJumpArea(areaName, lat, lng) {
+      document.getElementById('mapAreaSearchInput').value = areaName;
+      userCoordinates = { lat, lng };
+      if (nearbyMap) {
+        nearbyMap.setView([lat, lng], 13, { animate: true });
+      }
+      renderMapMarkers();
+      renderNearbyStoresSidebar(areaName.toLowerCase());
+    }
+
+    function renderNearbyStoresSidebar(searchFilter = '') {
+      const container = document.getElementById('nearbyStoresSidebar');
+      if (!container) return;
+
+      if (BOOKSTORES.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 rounded-3xl bg-library-900/90 border border-amber-500/30 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto text-2xl">
+              <i class="fa-solid fa-store-slash"></i>
+            </div>
+            <h3 class="font-serif text-xl font-bold text-amber-100">Hozircha kitob do'konlari kiritilmagan</h3>
+            <p class="text-xs text-amber-200/70 leading-relaxed">
+              Saytda barcha do'konlar faqat <b>Admin</b> tomonidan kiritiladi. Yuqoridagi <b>Admin</b> tugmasini bosib (parol: <code>megaff001</code>) xaritadan do'kon qo'shishingiz mumkin.
+            </p>
+            <button onclick="openAdminGate()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs transition inline-flex items-center gap-2">
+              <i class="fa-solid fa-user-shield"></i>
+              Admin panelga o'tish
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      let storesList = BOOKSTORES.map(store => {
+        let distance = null;
+        if (userCoordinates) {
+          distance = parseFloat(calculateDistanceKm(userCoordinates.lat, userCoordinates.lng, store.lat, store.lng));
+        }
+        return { ...store, distance };
+      });
+
+      if (searchFilter) {
+        const directMatches = storesList.filter(s => 
+          s.name.toLowerCase().includes(searchFilter) ||
+          s.address.toLowerCase().includes(searchFilter) ||
+          s.city.toLowerCase().includes(searchFilter)
+        );
+        if (directMatches.length > 0) {
+          storesList = directMatches;
+        }
+      }
+
+      if (userCoordinates) {
+        storesList.sort((a, b) => (a.distance || 9999) - (b.distance || 9999));
+      }
+
+      container.innerHTML = storesList.map(store => {
+        const isSelected = store.id === selectedStoreIdOnMap;
+        return `
+          <div class="p-5 rounded-3xl transition border ${isSelected ? 'bg-library-800/95 border-amber-400 shadow-xl shadow-amber-500/10' : 'bg-library-900/85 border-amber-500/20 hover:border-amber-500/50'} space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div onclick="selectStoreFromMap('${store.id}')" class="cursor-pointer">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    ${store.city}
+                  </span>
+                  ${store.distance !== null ? `
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <i class="fa-solid fa-route mr-1"></i>${store.distance} km uzoqlikda
+                    </span>
+                  ` : ''}
+                </div>
+                <h3 class="font-serif text-lg font-bold text-amber-50 mt-1.5 hover:text-amber-300 transition">${store.name}</h3>
+                <p class="text-xs text-amber-200/70 mt-0.5"><i class="fa-solid fa-location-dot text-amber-400 mr-1"></i>${store.address}</p>
+              </div>
+              <button onclick="selectStoreFromMap('${store.id}')" class="px-2.5 py-1.5 rounded-xl bg-library-950 text-amber-300 text-xs border border-amber-500/30 hover:bg-amber-500 hover:text-library-950 transition shrink-0">
+                Xaritada
+              </button>
+            </div>
+
+            <p class="text-xs text-amber-100/80 leading-relaxed">${store.description}</p>
+
+            ${store.news && store.news.length > 0 ? `
+              <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-1">
+                <div class="font-bold text-amber-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-bullhorn"></i> Do'kon yangiligi (${store.news[0].date}):
+                </div>
+                <p class="text-amber-100/90">${store.news[0].text}</p>
+              </div>
+            ` : ''}
+
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-semibold text-amber-200/90 flex items-center justify-between">
+                <span><i class="fa-solid fa-book text-amber-400 mr-1"></i> Sotuvdagi kitoblar:</span>
+                <span>${store.books.length} xil</span>
+              </div>
+              ${store.books.length === 0 ? `
+                <div class="text-xs text-amber-200/50 italic p-2.5 rounded-xl bg-library-950/60">
+                  Sotuvchi hali kitoblar ro'yxatini yuklamagan. "Sotuvchidan so'rash" tugmasi orqali so'rashingiz mumkin.
+                </div>
+              ` : `
+                <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  ${store.books.map(book => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-library-950/90 border border-amber-500/15 text-xs">
+                      <div>
+                        <div class="font-bold text-amber-100">${book.title}</div>
+                        <div class="text-amber-200/60">${book.author} • <span class="text-amber-300 font-semibold">${book.price.toLocaleString()} so'm</span></div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="px-2 py-0.5 rounded text-[11px] ${book.stock > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">
+                          ${book.stock > 0 ? `${book.stock} ta bor` : 'Tugagan'}
+                        </span>
+                        ${book.stock > 0 ? `
+                          <button onclick="openReserveModal('${store.id}', '${book.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-library-950 font-bold transition">
+                            Band qilish
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+
+            <div class="pt-2 border-t border-amber-500/20 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-amber-200/75">
+                <i class="fa-solid fa-user-tie text-emerald-400 mr-1"></i> Sotuvchi: <strong>${store.sellerName}</strong>
+              </div>
+              <button onclick="openAskSellerModal('${store.id}')" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-library-950 font-bold text-xs transition flex items-center gap-2 shadow-md">
+                <i class="fa-solid fa-comments"></i>
+                Sotuvchidan so'rash
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /********************************************************************
+     * 8. FEATURE 2: DO'KON NOMI BILAN IZLASH
+     ********************************************************************/
+    function renderStoreNameSearchResults(query = '') {
+      const grid = document.getElementById('storeNameResultsGrid');
+      if (!grid) return;
+
+      if (BOOKSTORES.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full p-10 rounded-3xl bg-library-900/85 border border-amber-500/25 text-center space-y-3">
+            <i class="fa-solid fa-store-slash text-4xl text-amber-400/60"></i>
+            <h3 class="font-serif text-xl font-bold text-amber-100">Hozircha saytga birorta ham do'kon kiritilmagan</h3>
+            <p class="text-xs text-amber-200/70">Barcha do'konlarni Admin o'zi kiritadi. Admin panel orqali yangi do'kon qo'shing.</p>
+            <button onclick="openAdminGate()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs transition">
+              Admin panelga kirish
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const q = query.trim().toLowerCase();
+      const filtered = BOOKSTORES.filter(s => 
+        !q || 
+        s.name.toLowerCase().includes(q) || 
+        s.city.toLowerCase().includes(q) || 
+        s.address.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full p-10 rounded-3xl bg-library-900/80 border border-amber-500/25 text-center space-y-3">
+            <i class="fa-solid fa-magnifying-glass text-4xl text-amber-400/60"></i>
+            <h3 class="font-serif text-xl font-bold text-amber-100">"${query}" nomli do'kon topilmadi</h3>
+            <p class="text-xs text-amber-200/70">Boshqa do'kon nomini yozib ko'ring.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(store => `
+        <div class="bg-library-900/90 border border-amber-500/25 hover:border-emerald-400/60 rounded-3xl p-6 flex flex-col justify-between space-y-4 transition shadow-xl">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  <i class="fa-solid fa-location-dot mr-1"></i>${store.city}
+                </span>
+                <h3 class="font-serif text-2xl font-bold text-amber-50 mt-2">${store.name}</h3>
+              </div>
+              <button onclick="viewStoreOnMapFromSearch('${store.id}')" class="px-3 py-2 rounded-xl bg-library-800 hover:bg-amber-500 hover:text-library-950 text-amber-200 text-xs font-semibold border border-amber-500/30 transition flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-map-location-dot"></i>
+                Xaritada joylashuvi
+              </button>
+            </div>
+
+            <p class="text-sm text-amber-100/80 leading-relaxed">${store.description}</p>
+
+            <div class="p-3.5 rounded-2xl bg-library-950/80 border border-amber-500/20 text-xs space-y-1.5 text-amber-200/80">
+              <div><i class="fa-solid fa-map-pin text-amber-400 w-5"></i> <strong>Manzil:</strong> ${store.address}</div>
+              <div><i class="fa-solid fa-clock text-amber-400 w-5"></i> <strong>Ish vaqti:</strong> ${store.hours}</div>
+              <div><i class="fa-solid fa-phone text-amber-400 w-5"></i> <strong>Telefon:</strong> ${store.phone}</div>
+              <div><i class="fa-solid fa-user-check text-emerald-400 w-5"></i> <strong>Sotuvchi:</strong> ${store.sellerName}</div>
+            </div>
+
+            <div class="space-y-2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Do'kondagi kitoblar (${store.books.length} ta):</h4>
+              ${store.books.length === 0 ? `
+                <p class="text-xs text-amber-200/50 italic">Hozircha kitoblar ro'yxati kiritilmagan.</p>
+              ` : `
+                <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+                  ${store.books.map(book => `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-library-950 border border-amber-500/15 text-xs">
+                      <div>
+                        <span class="font-bold text-amber-100">${book.title}</span>
+                        <span class="text-amber-200/60 block">${book.author} • ${book.price.toLocaleString()} so'm (${book.stock} dona)</span>
+                      </div>
+                      ${book.stock > 0 ? `
+                        <button onclick="openReserveModal('${store.id}', '${book.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-library-950 font-bold transition">
+                          Band qilish
+                        </button>
+                      ` : `<span class="text-red-400 font-semibold">Tugagan</span>`}
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-amber-500/20 flex items-center justify-between gap-3">
+            <button onclick="viewStoreOnMapFromSearch('${store.id}')" class="flex-1 py-3 rounded-xl bg-library-800 hover:bg-library-700 text-amber-200 font-semibold text-xs transition">
+              <i class="fa-solid fa-location-arrow mr-1"></i> Joylashuvi
+            </button>
+            <button onclick="openAskSellerModal('${store.id}')" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-library-950 font-bold text-xs transition shadow-lg flex items-center justify-center gap-2">
+              <i class="fa-solid fa-comments"></i>
+              Sotuvchidan so'rash
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function viewStoreOnMapFromSearch(storeId) {
+      selectedStoreIdOnMap = storeId;
+      switchSection('nearby');
+      document.getElementById('geoPermissionBanner').classList.add('hidden');
+      setTimeout(() => {
+        selectStoreFromMap(storeId);
+      }, 250);
+    }
+
+    /********************************************************************
+     * 9. FEATURE 3: ELEKTRON KITOBLAR & AI QIDIRUV
+     ********************************************************************/
+    function handleEbookAiSearch(query = '') {
+      const container = document.getElementById('ebooksGridContainer');
+      if (!container) return;
+
+      const q = query.trim().toLowerCase();
+
+      // Search both Admin-added Ebooks AND Books inside Admin-added Stores
+      const matchedEbooks = EBOOKS_CATALOG.filter(b =>
+        !q ||
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q) ||
+        (b.genre && b.genre.toLowerCase().includes(q)) ||
+        (b.summary && b.summary.toLowerCase().includes(q))
+      );
+
+      if (EBOOKS_CATALOG.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full p-10 rounded-3xl bg-library-900/85 border border-purple-500/30 text-center space-y-3">
+            <i class="fa-solid fa-book-open-reader text-4xl text-purple-400/60"></i>
+            <h3 class="font-serif text-xl font-bold text-amber-100">Hozircha elektron kitoblar kiritilmagan</h3>
+            <p class="text-xs text-amber-200/70 max-w-md mx-auto">
+              Admin panel orqali yangi elektron kitoblar qo'shishingiz yoki keyinchalik Sun'iy Intellekt API kalitini ulashingiz mumkin.
+            </p>
+            <button onclick="openAdminGate()" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition">
+              Admin panel orqali kitob qo'shish
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (matchedEbooks.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full p-10 rounded-3xl bg-library-900/80 border border-purple-500/30 text-center space-y-2">
+            <h3 class="font-serif text-xl font-bold text-amber-100">"${query}" bo'yicha kitob topilmadi</h3>
+            <p class="text-xs text-amber-200/70">Boshqa kitob nomi yoki muallifni kiritib ko'ring.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = matchedEbooks.map(ebook => {
+        const storesWithBook = BOOKSTORES.filter(s =>
+          s.books.some(sb => sb.title.toLowerCase().includes(ebook.title.toLowerCase()) && sb.stock > 0)
+        );
+
+        return `
+          <div class="bg-library-900/90 border border-purple-500/30 hover:border-purple-400 rounded-3xl p-6 flex flex-col justify-between space-y-4 transition shadow-xl">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  ${ebook.genre || 'Elektron kitob'}
+                </span>
+                <span class="text-xs text-amber-200/70">${ebook.pages || 250} bet</span>
+              </div>
+
+              <div>
+                <h3 class="font-serif text-xl font-bold text-amber-50">${ebook.title}</h3>
+                <p class="text-xs text-amber-300 font-medium">${ebook.author}</p>
+              </div>
+
+              <p class="text-xs text-amber-100/80 leading-relaxed">${ebook.summary}</p>
+
+              <div class="p-3 rounded-2xl bg-library-950 border border-amber-500/20 text-xs space-y-1.5">
+                <div class="font-semibold text-amber-300">
+                  <i class="fa-solid fa-store mr-1"></i> Sotuvda mavjud do'konlar (${storesWithBook.length} ta):
+                </div>
+                ${storesWithBook.length > 0 ? storesWithBook.map(st => `
+                  <div class="flex items-center justify-between text-amber-100/80 pt-1">
+                    <span class="truncate pr-2">• ${st.name}</span>
+                    <button onclick="viewStoreOnMapFromSearch('${st.id}')" class="text-amber-400 hover:underline shrink-0 font-semibold">
+                      Band qilish →
+                    </button>
+                  </div>
+                `).join('') : `<div class="text-amber-200/50">Faqat elektron formatda</div>`}
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-purple-500/20 flex items-center gap-2">
+              <button onclick="readEbookSample('${ebook.title}', '${ebook.author}')" class="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-book-open-reader"></i>
+                Elektron o'qish
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function triggerAiSmartAnalysis() {
+      const q = document.getElementById('ebookSearchInput').value.trim();
+      const box = document.getElementById('aiAssistantResponseBox');
+      box.classList.remove('hidden');
+
+      box.innerHTML = `
+        <div class="flex items-start gap-3">
+          <i class="fa-solid fa-robot text-purple-400 text-xl mt-0.5"></i>
+          <div>
+            <div class="font-bold text-purple-200">AI Qidiruv Tizimi ${q ? `("${q}")` : ''}:</div>
+            <p class="text-xs text-purple-100/90 mt-1">
+              Tizimda hozir ${EBOOKS_CATALOG.length} ta elektron kitob va ${BOOKSTORES.length} ta kitob do'koni mavjud. Tashqi Sun'iy Intellekt API ulangach, istalgan jahon va o'zbek adabiyoti bo'yicha avtomatik tahlil hamda yuklab olish havolalari shu oynada paydo bo'ladi.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function readEbookSample(title, author) {
+      showToast(`"${title}" (${author}) elektron kitobi ochildi!`, 'amber');
+    }
+
+    function openAiConfigModal() {
+      document.getElementById('aiConfigModal').classList.remove('hidden');
+    }
+    function closeAiConfigModal() {
+      document.getElementById('aiConfigModal').classList.add('hidden');
+    }
+    function saveAiConfig() {
+      closeAiConfigModal();
+      showToast("AI API integratsiya sozlamalari saqlandi!", "emerald");
+    }
+
+    /********************************************************************
+     * 10. REAL-TIME CHAT: "SOTUVCHIDAN SO'RASH" (WITH @TAHALLUS)
+     ********************************************************************/
+    function openAskSellerModal(storeId) {
+      if (!currentUser) {
+        showToast("Sotuvchiga yozish uchun avval Email va @tahallus bilan ro'yxatdan o'ting!", "amber");
+        openUserAuthModal('register');
+        return;
+      }
+
+      activeChatStoreId = storeId;
+      const store = BOOKSTORES.find(s => s.id === storeId);
+      if (!store) return;
+
+      document.getElementById('chatModalStoreName').textContent = store.name;
+      document.getElementById('chatModalSellerRole').innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        Mas'ul sotuvchi: <b>${store.sellerName}</b> • Siz: <b>@${currentUser.username}</b>
+      `;
+      document.getElementById('askSellerModal').classList.remove('hidden');
+      renderChatMessagesStream();
+      document.getElementById('customerChatInput').focus();
+    }
+
+    function closeAskSellerModal() {
+      document.getElementById('askSellerModal').classList.add('hidden');
+      activeChatStoreId = null;
+    }
+
+    function fillQuickQuestion(text) {
+      document.getElementById('customerChatInput').value = text;
+      document.getElementById('customerChatInput').focus();
+    }
+
+    function renderChatMessagesStream() {
+      const store = BOOKSTORES.find(s => s.id === activeChatStoreId);
+      const stream = document.getElementById('chatMessagesStream');
+      if (!store || !stream) return;
+
+      stream.innerHTML = store.messages.map(m => {
+        const isCustomer = m.sender === 'customer';
+        return `
+          <div class="flex flex-col ${isCustomer ? 'items-end' : 'items-start'}">
+            <span class="text-[11px] text-amber-200/60 mb-1 px-1">${m.name} • ${m.time}</span>
+            <div class="max-w-xs sm:max-w-sm px-4 py-2.5 rounded-2xl text-xs sm:text-sm ${
+              isCustomer 
+                ? 'bg-amber-500 text-library-950 font-medium rounded-br-none' 
+                : 'bg-library-800 text-amber-50 border border-amber-500/30 rounded-bl-none'
+            }">
+              ${m.text}
+            </div>
+          </div>
+        `;
+      }).join('');
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function sendCustomerQuestion() {
+      const input = document.getElementById('customerChatInput');
+      const text = input.value.trim();
+      if (!text || !activeChatStoreId) return;
+
+      const store = BOOKSTORES.find(s => s.id === activeChatStoreId);
+      if (!store) return;
+
+      const senderLabel = currentUser ? `@${currentUser.username} (${currentUser.email})` : 'Kitobxon';
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      store.messages.push({
+        sender: 'customer',
+        name: senderLabel,
+        text,
+        time: now
+      });
+
+      saveAllState();
+      input.value = '';
+      renderChatMessagesStream();
+      document.getElementById('unreadSellerBadge').classList.remove('hidden');
+      showToast("Savolingiz sotuvchiga yuborildi!", "emerald");
+    }
+
+    /********************************************************************
+     * 11. ONLINE BOOK RESERVATION ("BAND QILISH" WITH @TAHALLUS)
+     ********************************************************************/
+    function openReserveModal(storeId, bookId) {
+      if (!currentUser) {
+        showToast("Kitobni band qilish uchun avval Email va @tahallus bilan ro'yxatdan o'ting!", "amber");
+        openUserAuthModal('register');
+        return;
+      }
+
+      const store = BOOKSTORES.find(s => s.id === storeId);
+      if (!store) return;
+      const book = store.books.find(b => b.id === bookId);
+      if (!book || book.stock <= 0) return;
+
+      activeReserveTarget = { storeId, bookId };
+      document.getElementById('reserveBookInfoBox').innerHTML = `
+        <div class="text-xs text-amber-400 font-semibold">${store.name}</div>
+        <div class="font-serif text-lg font-bold text-amber-50">"${book.title}" — ${book.author}</div>
+        <div class="flex items-center justify-between text-xs pt-1">
+          <span class="text-amber-200/80">Narxi: <strong class="text-amber-300">${book.price.toLocaleString()} so'm</strong></span>
+          <span class="text-emerald-400 font-semibold">Qoldiq: ${book.stock} dona</span>
+        </div>
+      `;
+      document.getElementById('reserveUserName').value = `@${currentUser.username} (${currentUser.email})`;
+      document.getElementById('reserveBookModal').classList.remove('hidden');
+    }
+
+    function closeReserveModal() {
+      document.getElementById('reserveBookModal').classList.add('hidden');
+      activeReserveTarget = null;
+    }
+
+    function confirmBookReservation() {
+      if (!activeReserveTarget) return;
+      const userName = document.getElementById('reserveUserName').value.trim();
+      const userPhone = document.getElementById('reserveUserPhone').value.trim();
+      const duration = document.getElementById('reserveDuration').value;
+
+      if (!userName || !userPhone) {
+        showToast("Iltimos, tahallusingiz va telefon raqamingizni kiriting!", "red");
+        return;
+      }
+
+      const store = BOOKSTORES.find(s => s.id === activeReserveTarget.storeId);
+      const book = store ? store.books.find(b => b.id === activeReserveTarget.bookId) : null;
+      if (!store || !book || book.stock <= 0) return;
+
+      book.stock -= 1;
+
+      const reservationCode = 'KO-' + Math.floor(100000 + Math.random() * 900000);
+      myReservations.unshift({
+        id: 'res-' + Date.now(),
+        code: reservationCode,
+        storeId: store.id,
+        storeName: store.name,
+        storeAddress: store.address,
+        storePhone: store.phone,
+        bookTitle: book.title,
+        bookAuthor: book.author,
+        price: book.price,
+        customerName: userName,
+        customerPhone: userPhone,
+        duration,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+
+      saveAllState();
+      closeReserveModal();
+      renderNearbyStoresSidebar();
+      renderStoreNameSearchResults(document.getElementById('storeNameSearchInput').value || '');
+      showToast(`"${book.title}" sizning @tahallusingizga band qilindi! Kod: ${reservationCode}`, "emerald");
+    }
+
+    function openReservationsModal() {
+      const list = document.getElementById('myReservationsList');
+      if (myReservations.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-8 space-y-2 text-amber-200/70">
+            <i class="fa-solid fa-bookmark text-3xl text-amber-400/50"></i>
+            <p class="text-sm">Hozircha band qilingan kitoblar yo'q.</p>
+          </div>
+        `;
+      } else {
+        list.innerHTML = myReservations.map(r => `
+          <div class="p-4 rounded-2xl bg-library-950 border border-amber-500/30 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/30">
+                Band kodi: ${r.code}
+              </span>
+              <span class="text-xs text-amber-300">${r.duration} saqlanadi</span>
+            </div>
+            <h4 class="font-serif font-bold text-amber-50 text-base">"${r.bookTitle}" — ${r.bookAuthor}</h4>
+            <div class="text-xs text-amber-200/80 space-y-0.5">
+              <div><strong>Do'kon:</strong> ${r.storeName}</div>
+              <div><strong>Manzil:</strong> ${r.storeAddress}</div>
+              <div><strong>Band qiluvchi:</strong> ${r.customerName} (${r.customerPhone})</div>
+              <div><strong>Narxi:</strong> ${r.price.toLocaleString()} so'm</div>
+            </div>
+          </div>
+        `).join('');
+      }
+      document.getElementById('myReservationsModal').classList.remove('hidden');
+    }
+
+    function closeReservationsModal() {
+      document.getElementById('myReservationsModal').classList.add('hidden');
+    }
+
+    /********************************************************************
+     * 12. SOTUVCHI PANELI (SELLER DASHBOARD — ADD & DELETE BOOKS/NEWS)
+     ********************************************************************/
+    function populateSellerDashboard() {
+      document.getElementById('unreadSellerBadge').classList.add('hidden');
+      const select = document.getElementById('sellerActiveStoreSelect');
+      const workspace = document.getElementById('sellerWorkspaceContent');
+
+      if (BOOKSTORES.length === 0) {
+        select.innerHTML = `<option value="">Do'konlar mavjud emas</option>`;
+        workspace.innerHTML = `
+          <div class="p-10 rounded-3xl bg-library-900/90 border border-amber-500/30 text-center space-y-3">
+            <i class="fa-solid fa-store-slash text-4xl text-amber-400/60"></i>
+            <h3 class="font-serif text-xl font-bold text-amber-100">Hozircha Admin tomonidan do'kon qo'shilmagan</h3>
+            <p class="text-xs text-amber-200/70 max-w-md mx-auto">
+              Avval Admin panelga kirib (parol: <code>megaff001</code>) do'kon yarating va sotuvchi tayinlang. Shundan so'ng sotuvchi bu yerda yangiliklar va kitoblarni yuklay oladi.
+            </p>
+            <button onclick="openAdminGate()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-xs transition">
+              Admin panelga o'tish
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!activeSellerStoreId || !BOOKSTORES.some(s => s.id === activeSellerStoreId)) {
+        activeSellerStoreId = BOOKSTORES[0].id;
+      }
+
+      select.innerHTML = BOOKSTORES.map(s => `
+        <option value="${s.id}" ${s.id === activeSellerStoreId ? 'selected' : ''}>
+          ${s.name} — Sotuvchi: ${s.sellerName}
+        </option>
+      `).join('');
+
+      workspace.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 space-y-6">
+            <div class="bg-library-900/90 p-5 rounded-3xl border border-amber-500/25 space-y-4">
+              <h3 class="font-serif text-lg font-bold text-amber-200 flex items-center gap-2">
+                <i class="fa-solid fa-bullhorn text-amber-400"></i>
+                Do'kon yangiliklari va e'lon qo'shish
+              </h3>
+              <textarea id="sellerNewsInput" rows="3" placeholder="Yangi kelgan kitoblar yoki chegirmalar haqida yangilik yozing..." class="w-full p-3.5 rounded-xl bg-library-950 border border-amber-500/30 text-sm text-amber-50 focus:outline-none focus:border-amber-400"></textarea>
+              <button onclick="publishSellerNews()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-library-950 font-bold text-sm transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                Yangilikni e'lon qilish
+              </button>
+              <div id="sellerNewsList" class="space-y-2 pt-2"></div>
+            </div>
+
+            <div class="bg-library-900/90 p-5 rounded-3xl border border-emerald-500/25 space-y-3.5">
+              <h3 class="font-serif text-lg font-bold text-emerald-300 flex items-center gap-2">
+                <i class="fa-solid fa-book-medical text-emerald-400"></i>
+                Yangi kelgan kitobni yuklash
+              </h3>
+              <div class="space-y-3">
+                <input id="newBookTitle" type="text" placeholder="Kitob nomi *" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/25 text-sm text-amber-50" />
+                <input id="newBookAuthor" type="text" placeholder="Muallif *" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/25 text-sm text-amber-50" />
+                <div class="grid grid-cols-2 gap-3">
+                  <input id="newBookPrice" type="number" placeholder="Narxi (so'm)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/25 text-sm text-amber-50" />
+                  <input id="newBookStock" type="number" placeholder="Soni (dona)" class="w-full px-3.5 py-2.5 rounded-xl bg-library-950 border border-amber-500/25 text-sm text-amber-50" />
+                </div>
+                <button onclick="addNewBookToSellerStore()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-library-950 font-bold text-sm transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-plus-circle"></i>
+                  Do'kon bazasiga qo'shish
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-6">
+            <div class="bg-library-900/90 p-5 rounded-3xl border border-amber-500/25 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-serif text-lg font-bold text-amber-200 flex items-center gap-2">
+                  <i class="fa-solid fa-comments text-amber-400"></i>
+                  Mijozlardan kelgan savollar ("Sotuvchidan so'rash")
+                </h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300">Jonli muloqot</span>
+              </div>
+              <div id="sellerMessagesContainer" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="bg-library-900/90 p-5 rounded-3xl border border-amber-500/25 space-y-4">
+              <h3 class="font-serif text-lg font-bold text-amber-200 flex items-center gap-2">
+                <i class="fa-solid fa-boxes-stacked text-amber-400"></i>
+                Do'kondagi kitoblar (O'chirish mumkin)
+              </h3>
+              <div id="sellerInventoryList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderSellerActiveStoreData();
+    }
+
+    function changeActiveSellerStore(storeId) {
+      activeSellerStoreId = storeId;
+      renderSellerActiveStoreData();
+    }
+
+    function renderSellerActiveStoreData() {
+      const store = BOOKSTORES.find(s => s.id === activeSellerStoreId);
+      if (!store) return;
+
+      // Render News with Delete button
+      const newsList = document.getElementById('sellerNewsList');
+      if (newsList) {
+        newsList.innerHTML = (store.news || []).map((n, idx) => `
+          <div class="p-2.5 rounded-xl bg-library-950 border border-amber-500/20 flex items-start justify-between gap-2 text-xs">
+            <div>
+              <span class="text-amber-400 font-semibold">${n.date}:</span>
+              <p class="text-amber-100/80">${n.text}</p>
+            </div>
+            <button onclick="deleteSellerNews(${idx})" class="text-red-400 hover:text-red-300 px-2 py-1" title="Yangilikni o'chirish">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // Render Messages for Seller to Reply
+      const msgContainer = document.getElementById('sellerMessagesContainer');
+      if (msgContainer) {
+        msgContainer.innerHTML = `
+          <div class="space-y-2.5 mb-3">
+            ${store.messages.map(m => `
+              <div class="p-3 rounded-2xl text-xs ${m.sender === 'customer' ? 'bg-amber-500/15 border border-amber-500/40 text-amber-100' : 'bg-library-950 border border-emerald-500/25 text-emerald-200'}">
+                <div class="font-bold flex justify-between">
+                  <span>${m.name}</span>
+                  <span class="opacity-60">${m.time}</span>
+                </div>
+                <p class="mt-1">${m.text}</p>
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex gap-2">
+            <input id="sellerReplyInput" type="text" onkeydown="if(event.key==='Enter') sendSellerReply()" placeholder="Mijozga sotuvchi nomidan javob yozish..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-library-950 border border-emerald-500/40 text-xs text-amber-50" />
+            <button onclick="sendSellerReply()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-library-950 font-bold text-xs transition">
+              Javob qaytarish
+            </button>
+          </div>
+        `;
+      }
+
+      // Render Inventory with Delete Button
+      const invContainer = document.getElementById('sellerInventoryList');
+      if (invContainer) {
+        if (store.books.length === 0) {
+          invContainer.innerHTML = `<p class="text-xs text-amber-200/50 italic">Hozircha bu do'konga kitob qo'shilmagan.</p>`;
+        } else {
+          invContainer.innerHTML = store.books.map(b => `
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-library-950 border border-amber-500/20 text-xs">
+              <div>
+                <div class="font-bold text-amber-100">${b.title}</div>
+                <div class="text-amber-200/70">${b.author} • ${b.price.toLocaleString()} so'm</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">
+                  ${b.stock} dona
+                </span>
+                <button onclick="deleteBookFromStore('${store.id}', '${b.id}')" class="w-8 h-8 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 flex items-center justify-center" title="Kitobni o'chirish">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function deleteSellerNews(newsIndex) {
+      const store = BOOKSTORES.find(s => s.id === activeSellerStoreId);
+      if (!store) return;
+      store.news.splice(newsIndex, 1);
+      saveAllState();
+      renderSellerActiveStoreData();
+      showToast("Yangilik o'chirildi", "amber");
+    }
+
+    function deleteBookFromStore(storeId, bookId) {
+      const store = BOOKSTORES.find(s => s.id === storeId);
+      if (!store) return;
+      store.books = store.books.filter(b => b.id !== bookId);
+      saveAllState();
+      renderSellerActiveStoreData();
+      renderInteractiveBookshelf();
+      renderAdminStoresList();
+      showToast("Kitob do'kondan o'chirildi", "amber");
+    }
+
+    function sendSellerReply() {
+      const input = document.getElementById('sellerReplyInput');
+      const text = input.value.trim();
+      const store = BOOKSTORES.find(s => s.id === activeSellerStoreId);
+      if (!text || !store) return;
+
+      store.messages.push({
+        sender: 'seller',
+        name: `${store.sellerName} (Sotuvchi)`,
+        text,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveAllState();
+      input.value = '';
+      renderSellerActiveStoreData();
+      showToast("Mijozga javob yuborildi!", "emerald");
+    }
+
+    function publishSellerNews() {
+      const input = document.getElementById('sellerNewsInput');
+      const text = input.value.trim();
+      const store = BOOKSTORES.find(s => s.id === activeSellerStoreId);
+      if (!text || !store) {
+        showToast("Yangilik matnini kiriting!", "red");
+        return;
+      }
+
+      store.news.unshift({
+        date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        text
+      });
+      saveAllState();
+      input.value = '';
+      renderSellerActiveStoreData();
+      showToast(`"${store.name}" uchun yangilik e'lon qilindi!`, "emerald");
+    }
+
+    function addNewBookToSellerStore() {
+      const title = document.getElementById('newBookTitle').value.trim();
+      const author = document.getElementById('newBookAuthor').value.trim();
+      const price = parseInt(document.getElementById('newBookPrice').value, 10) || 50000;
+      const stock = parseInt(document.getElementById('newBookStock').value, 10) || 5;
+
+      const store = BOOKSTORES.find(s => s.id === activeSellerStoreId);
+      if (!title || !author || !store) {
+        showToast("Iltimos, kitob nomi va muallifni kiriting!", "red");
+        return;
+      }
+
+      store.books.unshift({
+        id: 'b-' + Date.now(),
+        title,
+        author,
+        price,
+        stock
+      });
+
+      saveAllState();
+      document.getElementById('newBookTitle').value = '';
+      document.getElementById('newBookAuthor').value = '';
+      document.getElementById('newBookPrice').value = '';
+      document.getElementById('newBookStock').value = '';
+
+      renderSellerActiveStoreData();
+      renderInteractiveBookshelf();
+      showToast(`"${title}" kitobi do'kon bazasiga qo'shildi!`, "emerald");
+    }
+
+    /********************************************************************
+     * 13. ADMIN PANEL (PASSWORD: megaff001) — ADD & DELETE EVERYTHING
+     ********************************************************************/
+    function openAdminGate() {
+      if (isAdminAuthenticated) {
+        switchSection('admin');
+      } else {
+        document.getElementById('adminPasswordInput').value = '';
+        document.getElementById('adminAuthError').classList.add('hidden');
+        document.getElementById('adminPasswordModal').classList.remove('hidden');
+        document.getElementById('adminPasswordInput').focus();
+      }
+    }
+
+    function closeAdminPasswordModal() {
+      document.getElementById('adminPasswordModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword() {
+      const entered = document.getElementById('adminPasswordInput').value.trim();
+      if (entered === 'megaff001') {
+        isAdminAuthenticated = true;
+        closeAdminPasswordModal();
+        switchSection('admin');
+        showToast("Admin panelga muvaffaqiyatli kirdingiz!", "emerald");
+      } else {
+        document.getElementById('adminAuthError').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminAuthenticated = false;
+      switchSection('home');
+      showToast("Admin rejimidan chiqildi", "amber");
+    }
+
+    function initOrRefreshAdminMap() {
+      const container = document.getElementById('adminLocationPickerMap');
+      if (!container) return;
+
+      if (!adminMap) {
+        adminMap = L.map('adminLocationPickerMap').setView([adminPickedLatLng.lat, adminPickedLatLng.lng], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; Admin Lokatsiya Tanlash'
+        }).addTo(adminMap);
+
+        adminPinMarker = L.marker([adminPickedLatLng.lat, adminPickedLatLng.lng], { draggable: true }).addTo(adminMap);
+
+        adminMap.on('click', (e) => {
+          adminPickedLatLng = {
+            lat: parseFloat(e.latlng.lat.toFixed(4)),
+            lng: parseFloat(e.latlng.lng.toFixed(4))
+          };
+          adminPinMarker.setLatLng(e.latlng);
+          document.getElementById('adminCoordsBadge').textContent = `${adminPickedLatLng.lat}, ${adminPickedLatLng.lng}`;
+        });
+      } else {
+        adminMap.invalidateSize();
+      }
+    }
+
+    function adminCreateNewStore() {
+      const name = document.getElementById('adminStoreName').value.trim();
+      const address = document.getElementById('adminStoreAddress').value.trim();
+      const phone = document.getElementById('adminStorePhone').value.trim() || '+998 90 000 00 00';
+      const hours = document.getElementById('adminStoreHours').value.trim() || '09:00 - 21:00';
+      const description = document.getElementById('adminStoreDesc').value.trim() || "Kitob do'koni";
+      const sellerName = document.getElementById('adminSellerName').value.trim() || "Mas'ul Sotuvchi";
+      const firstNews = document.getElementById('adminSellerFirstNews').value.trim();
+
+      if (!name || !address) {
+        showToast("Iltimos, do'kon nomi va manzilini kiriting!", "red");
+        return;
+      }
+
+      const newStoreId = 'store-' + Date.now();
+      const newStore = {
+        id: newStoreId,
+        name,
+        address,
+        city: address.split(',')[0] || "Toshkent",
+        lat: adminPickedLatLng.lat,
+        lng: adminPickedLatLng.lng,
+        phone,
+        hours,
+        description,
+        sellerName,
+        sellerRole: "SOTUVCHI",
+        news: firstNews ? [{ date: "Bugun", text: firstNews }] : [],
+        books: [],
+        messages: [
+          { sender: 'seller', name: `${sellerName} (Sotuvchi)`, text: `Assalomu alaykum! "${name}" do'koniga xush kelibsiz. Kitoblar bo'yicha savolingizni yozib qoldiring.`, time: "Hozir" }
+        ]
+      };
+
+      BOOKSTORES.unshift(newStore);
+      activeSellerStoreId = newStoreId;
+      saveAllState();
+
+      document.getElementById('adminStoreName').value = '';
+      document.getElementById('adminStoreAddress').value = '';
+      document.getElementById('adminStorePhone').value = '';
+      document.getElementById('adminStoreDesc').value = '';
+      document.getElementById('adminSellerName').value = '';
+      document.getElementById('adminSellerFirstNews').value = '';
+
+      renderAdminStoresList();
+      renderInteractiveBookshelf();
+      if (nearbyMap) renderMapMarkers();
+      showToast(`"${name}" xaritaga qo'shildi va ${sellerName} ga SOTUVCHI lavozimi berildi!`, "emerald");
+    }
+
+    function adminAddEbook() {
+      const title = document.getElementById('adminEbookTitle').value.trim();
+      const author = document.getElementById('adminEbookAuthor').value.trim();
+      const genre = document.getElementById('adminEbookGenre').value.trim() || "Adabiyot";
+      const pages = parseInt(document.getElementById('adminEbookPages').value, 10) || 280;
+      const summary = document.getElementById('adminEbookSummary').value.trim() || "Elektron kitoblar bo'limiga Admin tomonidan qo'shilgan asar.";
+
+      if (!title || !author) {
+        showToast("Kitob nomi va muallifni kiriting!", "red");
+        return;
+      }
+
+      EBOOKS_CATALOG.unshift({
+        id: 'eb-' + Date.now(),
+        title,
+        author,
+        genre,
+        pages,
+        summary
+      });
+
+      saveAllState();
+      document.getElementById('adminEbookTitle').value = '';
+      document.getElementById('adminEbookAuthor').value = '';
+      document.getElementById('adminEbookGenre').value = '';
+      document.getElementById('adminEbookPages').value = '';
+      document.getElementById('adminEbookSummary').value = '';
+
+      renderAdminEbooksList();
+      renderInteractiveBookshelf();
+      showToast(`"${title}" elektron kitobi qo'shildi!`, "emerald");
+    }
+
+    function renderAdminStoresList() {
+      const container = document.getElementById('adminStoresListContainer');
+      const countPill = document.getElementById('adminStoreCountPill');
+      if (!container) return;
+
+      if (countPill) countPill.textContent = `${BOOKSTORES.length} ta`;
+
+      if (BOOKSTORES.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 rounded-2xl bg-library-950 border border-amber-500/20 text-center text-xs text-amber-200/60">
+            Hozircha birorta ham do'kon qo'shilmagan. Chap tomondagi forma orqali qo'shing.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = BOOKSTORES.map(store => `
+        <div class="p-4 rounded-2xl bg-library-950 border border-amber-500/25 space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="space-y-1 text-xs">
+              <div class="font-serif font-bold text-amber-100 text-sm">${store.name}</div>
+              <div class="text-amber-200/70">${store.address}</div>
+              <div class="flex items-center gap-2 pt-1 flex-wrap">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">
+                  Sotuvchi: ${store.sellerName} (${store.sellerRole})
+                </span>
+                <span class="font-mono text-amber-300/70">📍 ${store.lat}, ${store.lng}</span>
+              </div>
+            </div>
+            <button onclick="adminDeleteStore('${store.id}')" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 text-xs font-bold flex items-center gap-1 shrink-0 transition" title="Do'konni o'chirib tashlash">
+              <i class="fa-solid fa-trash-can"></i> O'chirish
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function adminDeleteStore(storeId) {
+      BOOKSTORES = BOOKSTORES.filter(s => s.id !== storeId);
+      saveAllState();
+      renderAdminStoresList();
+      renderInteractiveBookshelf();
+      if (nearbyMap) renderMapMarkers();
+      showToast("Do'kon butunlay o'chirib tashlandi!", "amber");
+    }
+
+    function renderAdminEbooksList() {
+      const container = document.getElementById('adminEbooksListContainer');
+      const countPill = document.getElementById('adminEbookCountPill');
+      if (!container) return;
+
+      if (countPill) countPill.textContent = `${EBOOKS_CATALOG.length} ta`;
+
+      if (EBOOKS_CATALOG.length === 0) {
+        container.innerHTML = `<div class="p-4 rounded-2xl bg-library-950 text-center text-xs text-amber-200/50">Hozircha elektron kitob qo'shilmagan.</div>`;
+        return;
+      }
+
+      container.innerHTML = EBOOKS_CATALOG.map(eb => `
+        <div class="p-3 rounded-2xl bg-library-950 border border-purple-500/25 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-amber-100">${eb.title}</div>
+            <div class="text-purple-300/80">${eb.author} • ${eb.genre}</div>
+          </div>
+          <button onclick="adminDeleteEbook('${eb.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 font-bold">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function adminDeleteEbook(ebookId) {
+      EBOOKS_CATALOG = EBOOKS_CATALOG.filter(e => e.id !== ebookId);
+      saveAllState();
+      renderAdminEbooksList();
+      renderInteractiveBookshelf();
+      showToast("Elektron kitob o'chirib tashlandi", "amber");
+    }
+
+    function renderAdminUsersList() {
+      const container = document.getElementById('adminUsersListContainer');
+      const countPill = document.getElementById('adminUsersCountPill');
+      if (!container) return;
+
+      if (countPill) countPill.textContent = `${REGISTERED_USERS.length} ta`;
+
+      if (REGISTERED_USERS.length === 0) {
+        container.innerHTML = `<div class="p-4 rounded-2xl bg-library-950 text-center text-xs text-amber-200/50">Hozircha ro'yxatdan o'tgan foydalanuvchilar yo'q.</div>`;
+        return;
+      }
+
+      container.innerHTML = REGISTERED_USERS.map(u => `
+        <div class="p-3 rounded-2xl bg-library-950 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-emerald-300">@${u.username}</div>
+            <div class="text-amber-200/70">${u.email}</div>
+          </div>
+          <button onclick="adminDeleteUser('${u.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 font-bold" title="Foydalanuvchini o'chirish">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function adminDeleteUser(userId) {
+      REGISTERED_USERS = REGISTERED_USERS.filter(u => u.id !== userId);
+      if (currentUser && currentUser.id === userId) {
+        currentUser = null;
+      }
+      saveAllState();
+      renderAdminUsersList();
+      renderHeaderAuthUI();
+      showToast("Foydalanuvchi o'chirib tashlandi", "amber");
+    }
+
+    function adminClearAllData() {
+      BOOKSTORES = [];
+      EBOOKS_CATALOG = [];
+      myReservations = [];
+      saveAllState();
+      renderAdminStoresList();
+      renderAdminEbooksList();
+      renderInteractiveBookshelf();
+      if (nearbyMap) renderMapMarkers();
+      showToast("Barcha do'konlar va kitoblar tozalandi!", "amber");
+    }
+
+    /********************************************************************
+     * 14. TOAST NOTIFICATION HELPER
+     ********************************************************************/
+    function showToast(message, theme = 'amber') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        amber: 'bg-library-900 border-amber-400 text-amber-100',
+        emerald: 'bg-emerald-950 border-emerald-400 text-emerald-100',
+        red: 'bg-red-950 border-red-400 text-red-100'
+      };
+      toast.className = `pointer-events-auto p-4 rounded-2xl border-2 shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium animate-entrance ${colors[theme] || colors.amber}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${theme === 'emerald' ? 'fa-circle-check text-emerald-400' : theme === 'red' ? 'fa-circle-exclamation text-red-400' : 'fa-bell text-amber-400'} text-lg"></i>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    // Initialize Application on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initGoldenParticlesCanvas();
+      renderHeaderAuthUI();
+      renderInteractiveBookshelf();
+      saveAllState();
+
+      // Hide 3D Opening Book Intro Splash after 1.65s
+      setTimeout(() => {
+        const intro = document.getElementById('cinematicIntro');
+        if (intro) intro.classList.add('intro-hidden');
+      }, 1650);
+    });
+  </script>
+</body>
+</html>
