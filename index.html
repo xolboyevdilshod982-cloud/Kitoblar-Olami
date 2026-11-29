@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
+<!-- Firebase SDK skriptlari -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KitobOlami — Kitob Do'konlari va Onlayn Band Qilish Tizimi</title>
@@ -2865,5 +2868,22 @@
       }, 1650);
     });
   </script>
+<!-- Firebase SDK skriptlari -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyAfB3PE6KUuhjgcU2k2cZSIMrZGPJet56k",
+    authDomain: "kitoblar-olami-1e868.firebaseapp.com",
+    projectId: "kitoblar-olami-1e868",
+    storageBucket: "kitoblar-olami-1e868.firebasestorage.app",
+    messagingSenderId: "282479137116",
+    appId: "1:282479137116:web:2c13f89f0b6736b860b199"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+</script>
 </body>
 </html>
